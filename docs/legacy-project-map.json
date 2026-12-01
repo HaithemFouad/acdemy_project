@@ -1,0 +1,583 @@
+{
+  "document_type": "legacy_project_inventory_and_rebuild_blueprint",
+  "document_version": "1.0.0",
+  "project": {
+    "name": "Human Raising Academy",
+    "target": "Admin V2",
+    "strategy": "greenfield_rebuild",
+    "legacy_project_role": "reference_only",
+    "new_project_must_be_created_in_a_separate_directory": true
+  },
+  "decisions": {
+    "scope": "admin_dashboard_only",
+    "sidebar": "dark",
+    "migration_policy": "merge_similar_screens_preserve_all_existing_business_functions",
+    "student_portal_in_scope": false,
+    "guardian_portal_in_scope": false,
+    "public_website_in_scope": false,
+    "legacy_ui_copy_policy": "do_not_copy_legacy_ui_as_the_new_design"
+  },
+  "brand": {
+    "name": "Human Raising Academy",
+    "logo_policy": "Use the supplied original logo asset unchanged; do not redraw or recolor it.",
+    "colors": {
+      "primary_purple": "#553484",
+      "secondary_blue_purple": "#4A5396",
+      "accent_cyan": "#42BEED",
+      "teal": "#27B1CF",
+      "deep_blue": "#254B83",
+      "background": "#F7F8FC",
+      "surface": "#FFFFFF",
+      "border": "#E8E7EF",
+      "text": "#252033",
+      "muted": "#777386",
+      "sidebar": "#302044",
+      "sidebar_hover": "#45305B",
+      "sidebar_active": "#553484",
+      "success": "#19845D",
+      "warning": "#B7791F",
+      "danger": "#C44755",
+      "info": "#2988B8"
+    },
+    "gradient_policy": "Use the logo-inspired purple-to-blue-to-cyan gradient sparingly for emphasis, not as a page background.",
+    "direction": "RTL first",
+    "font_candidates": [
+      "Alexandria",
+      "IBM Plex Sans Arabic"
+    ]
+  },
+  "legacy_inventory": {
+    "source_archive": "human-raising-academy-v2.zip",
+    "admin_page_file_count": 45,
+    "admin_routes": [
+      "/admin/customer-service/callbacks",
+      "/admin/customer-service/case-distribution",
+      "/admin/customer-service/communication-log",
+      "/admin/customer-service/cs-team",
+      "/admin/customer-service/dashboard",
+      "/admin/customer-service/follow-up-cases",
+      "/admin/customer-service/my-tasks",
+      "/admin/customer-service",
+      "/admin/customer-service/qa-evaluation",
+      "/admin/customer-service/reports-log",
+      "/admin/customer-service/team-lead",
+      "/admin/customer-service/workspace",
+      "/admin/finance/dashboard",
+      "/admin/finance/employee-loans",
+      "/admin/finance",
+      "/admin/finance/payment-management",
+      "/admin/finance/refund-requests",
+      "/admin/finance/salaries-and-dues",
+      "/admin/finance/subscriptions",
+      "/admin/finance/wallet-management",
+      "/admin/hr/add-employees/new",
+      "/admin/hr/advance-requests",
+      "/admin/hr/attendance",
+      "/admin/hr/dashboard",
+      "/admin/hr/deductions-bonuses",
+      "/admin/hr/employee-evaluations",
+      "/admin/hr/employees/[id]/documents",
+      "/admin/hr/employees/[id]/edit",
+      "/admin/hr/employees/[id]",
+      "/admin/hr/employees",
+      "/admin/hr/leave-policies",
+      "/admin/hr/leave-requests",
+      "/admin/hr",
+      "/admin/hr/payroll",
+      "/admin/hr/tasks-daily-reports",
+      "/admin/hr/teachers-hr",
+      "/admin/hr/violations",
+      "/admin/technical/courses",
+      "/admin/technical/dashboard",
+      "/admin/technical/groups/new",
+      "/admin/technical/groups",
+      "/admin/technical",
+      "/admin/technical/schedules",
+      "/admin/technical/teachers",
+      "/admin/technical/waitlists"
+    ],
+    "department_route_counts": {
+      "hr": 17,
+      "finance": 8,
+      "technical": 8,
+      "customer_service": 12
+    },
+    "department_routes": {
+      "hr": [
+        "/admin/hr/add-employees/new",
+        "/admin/hr/advance-requests",
+        "/admin/hr/attendance",
+        "/admin/hr/dashboard",
+        "/admin/hr/deductions-bonuses",
+        "/admin/hr/employee-evaluations",
+        "/admin/hr/employees/[id]/documents",
+        "/admin/hr/employees/[id]/edit",
+        "/admin/hr/employees/[id]",
+        "/admin/hr/employees",
+        "/admin/hr/leave-policies",
+        "/admin/hr/leave-requests",
+        "/admin/hr",
+        "/admin/hr/payroll",
+        "/admin/hr/tasks-daily-reports",
+        "/admin/hr/teachers-hr",
+        "/admin/hr/violations"
+      ],
+      "finance": [
+        "/admin/finance/dashboard",
+        "/admin/finance/employee-loans",
+        "/admin/finance",
+        "/admin/finance/payment-management",
+        "/admin/finance/refund-requests",
+        "/admin/finance/salaries-and-dues",
+        "/admin/finance/subscriptions",
+        "/admin/finance/wallet-management"
+      ],
+      "technical": [
+        "/admin/technical/courses",
+        "/admin/technical/dashboard",
+        "/admin/technical/groups/new",
+        "/admin/technical/groups",
+        "/admin/technical",
+        "/admin/technical/schedules",
+        "/admin/technical/teachers",
+        "/admin/technical/waitlists"
+      ],
+      "customer_service": [
+        "/admin/customer-service/callbacks",
+        "/admin/customer-service/case-distribution",
+        "/admin/customer-service/communication-log",
+        "/admin/customer-service/cs-team",
+        "/admin/customer-service/dashboard",
+        "/admin/customer-service/follow-up-cases",
+        "/admin/customer-service/my-tasks",
+        "/admin/customer-service",
+        "/admin/customer-service/qa-evaluation",
+        "/admin/customer-service/reports-log",
+        "/admin/customer-service/team-lead",
+        "/admin/customer-service/workspace"
+      ]
+    },
+    "admin_login_route": "/admin/login",
+    "observed_project_files": {
+      "package_json_present_in_archive": false,
+      "next_config_present": true,
+      "tsconfig_present": true
+    }
+  },
+  "proposed_information_architecture": {
+    "overview": {
+      "new_section": "overview",
+      "purpose": "Executive overview for academy-wide KPIs, alerts, and pending work",
+      "source_routes": [],
+      "status": "new_or_recomposed"
+    },
+    "academics": {
+      "new_section": "academics",
+      "items": [
+        {
+          "name": "dashboard",
+          "source_routes": [
+            "/admin/technical/dashboard"
+          ]
+        },
+        {
+          "name": "courses",
+          "source_routes": [
+            "/admin/technical/courses"
+          ]
+        },
+        {
+          "name": "teachers",
+          "source_routes": [
+            "/admin/technical/teachers"
+          ]
+        },
+        {
+          "name": "groups",
+          "source_routes": [
+            "/admin/technical/groups",
+            "/admin/technical/groups/new"
+          ]
+        },
+        {
+          "name": "schedules",
+          "source_routes": [
+            "/admin/technical/schedules"
+          ]
+        },
+        {
+          "name": "registrations_and_waitlists",
+          "source_routes": [
+            "/admin/technical/waitlists"
+          ],
+          "audit_note": "Confirm whether enrollment flows exist elsewhere before finalizing."
+        }
+      ]
+    },
+    "people": {
+      "new_section": "people",
+      "items": [
+        {
+          "name": "dashboard",
+          "source_routes": [
+            "/admin/hr/dashboard"
+          ]
+        },
+        {
+          "name": "employees_directory_and_create",
+          "source_routes": [
+            "/admin/hr/employees",
+            "/admin/hr/add-employees/new"
+          ]
+        },
+        {
+          "name": "employee_profile_edit_documents",
+          "source_routes": [
+            "/admin/hr/employees/[id]",
+            "/admin/hr/employees/[id]/edit",
+            "/admin/hr/employees/[id]/documents"
+          ]
+        },
+        {
+          "name": "attendance",
+          "source_routes": [
+            "/admin/hr/attendance"
+          ]
+        },
+        {
+          "name": "leaves_and_policies",
+          "source_routes": [
+            "/admin/hr/leave-requests",
+            "/admin/hr/leave-policies"
+          ]
+        },
+        {
+          "name": "payroll_and_compensation",
+          "source_routes": [
+            "/admin/hr/payroll",
+            "/admin/hr/deductions-bonuses"
+          ]
+        },
+        {
+          "name": "performance_and_discipline",
+          "source_routes": [
+            "/admin/hr/employee-evaluations",
+            "/admin/hr/violations"
+          ]
+        },
+        {
+          "name": "tasks_and_daily_reports",
+          "source_routes": [
+            "/admin/hr/tasks-daily-reports"
+          ]
+        },
+        {
+          "name": "teacher_affairs",
+          "source_routes": [
+            "/admin/hr/teachers-hr"
+          ]
+        },
+        {
+          "name": "employee_advances",
+          "source_routes": [
+            "/admin/hr/advance-requests"
+          ]
+        }
+      ]
+    },
+    "finance": {
+      "new_section": "finance",
+      "items": [
+        {
+          "name": "dashboard",
+          "source_routes": [
+            "/admin/finance/dashboard"
+          ]
+        },
+        {
+          "name": "subscriptions",
+          "source_routes": [
+            "/admin/finance/subscriptions"
+          ]
+        },
+        {
+          "name": "payments_center",
+          "source_routes": [
+            "/admin/finance/payment-management"
+          ],
+          "audit_note": "Preserve all payment types, approval states, and agency/temporary approval workflows discovered in source."
+        },
+        {
+          "name": "wallets",
+          "source_routes": [
+            "/admin/finance/wallet-management"
+          ]
+        },
+        {
+          "name": "refunds_and_withdrawals",
+          "source_routes": [
+            "/admin/finance/refund-requests"
+          ]
+        },
+        {
+          "name": "employee_advances",
+          "source_routes": [
+            "/admin/finance/employee-loans"
+          ]
+        },
+        {
+          "name": "payroll_and_dues",
+          "source_routes": [
+            "/admin/finance/salaries-and-dues"
+          ]
+        }
+      ]
+    },
+    "customer_service": {
+      "new_section": "customer-service",
+      "items": [
+        {
+          "name": "dashboard",
+          "source_routes": [
+            "/admin/customer-service/dashboard"
+          ]
+        },
+        {
+          "name": "workspace_and_my_tasks",
+          "source_routes": [
+            "/admin/customer-service/workspace",
+            "/admin/customer-service/my-tasks"
+          ]
+        },
+        {
+          "name": "cases_and_followups",
+          "source_routes": [
+            "/admin/customer-service/follow-up-cases",
+            "/admin/customer-service/callbacks"
+          ]
+        },
+        {
+          "name": "case_distribution",
+          "source_routes": [
+            "/admin/customer-service/case-distribution"
+          ]
+        },
+        {
+          "name": "team_management",
+          "source_routes": [
+            "/admin/customer-service/cs-team",
+            "/admin/customer-service/team-lead"
+          ]
+        },
+        {
+          "name": "quality_assurance",
+          "source_routes": [
+            "/admin/customer-service/qa-evaluation"
+          ]
+        },
+        {
+          "name": "communication_history",
+          "source_routes": [
+            "/admin/customer-service/communication-log"
+          ]
+        },
+        {
+          "name": "reports",
+          "source_routes": [
+            "/admin/customer-service/reports-log"
+          ]
+        }
+      ]
+    },
+    "analytics": {
+      "new_section": "analytics",
+      "purpose": "Consolidated cross-department reporting",
+      "source_routes": [
+        "/admin/hr/tasks-daily-reports",
+        "/admin/customer-service/reports-log"
+      ],
+      "status": "recompose_after_audit"
+    },
+    "settings_and_access": {
+      "new_section": "settings",
+      "purpose": "Admin users, roles, permissions, academy settings, and audit trail",
+      "source_routes": [],
+      "status": "audit_existing_auth_and_backend_before_implementation"
+    }
+  },
+  "architecture_guidelines": [
+    "Create a clean, separate project; do not modify the legacy project directory.",
+    "Build shared Admin Shell components before department pages.",
+    "Keep each business domain modular and independently testable.",
+    "Use typed API/service boundaries; do not hardcode mock data into UI components.",
+    "Do not invent backend endpoints or claim backend integration without verified contracts.",
+    "Enforce authorization on the backend; frontend guards are for UX only.",
+    "Keep old route compatibility through redirects or aliases where appropriate.",
+    "Preserve identifiers, query parameters, workflow states, validations, and audit requirements during migration."
+  ],
+  "non_negotiable_preservation_rules": [
+    "Do not remove a legacy function until it has been inventoried and mapped to a new destination.",
+    "Do not merge distinct financial transaction types merely because their screens look similar.",
+    "Preserve payment, subscription, refund, wallet, payroll, and approval state transitions.",
+    "Preserve HR attendance, leave, employee document, evaluation, violation, advance, and payroll workflows.",
+    "Preserve academic course, teacher, group, schedule, and waitlist workflows.",
+    "Preserve customer service case assignment, callbacks, communication history, QA, team management, and reporting workflows.",
+    "Do not change student or guardian portals as part of Admin V2.",
+    "Do not change backend business logic during the initial visual foundation phase."
+  ],
+  "implementation_phases": [
+    {
+      "id": 0,
+      "name": "Legacy audit and functional mapping",
+      "deliverables": [
+        "page-by-page feature inventory",
+        "forms/actions/filters/states matrix",
+        "route migration map",
+        "data/API dependency map"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "New project foundation",
+      "deliverables": [
+        "new app scaffold",
+        "tooling and scripts",
+        "design tokens",
+        "RTL foundation",
+        "font and icon setup"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Admin shell",
+      "deliverables": [
+        "dark sidebar",
+        "topbar",
+        "breadcrumbs",
+        "global search shell",
+        "profile menu",
+        "responsive navigation"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Shared UI system",
+      "deliverables": [
+        "page header",
+        "stat cards",
+        "data table",
+        "filters",
+        "drawers",
+        "dialogs",
+        "forms",
+        "empty/loading/error states"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Overview dashboard",
+      "deliverables": [
+        "role-aware dashboard layout",
+        "KPI placeholders with explicit demo labeling",
+        "alerts and pending work panels"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Academics module",
+      "deliverables": [
+        "courses",
+        "teachers",
+        "groups",
+        "schedules",
+        "waitlists/registrations"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "People and HR module",
+      "deliverables": [
+        "employees",
+        "profiles",
+        "attendance",
+        "leaves",
+        "payroll",
+        "performance",
+        "teacher affairs",
+        "advances"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Finance module",
+      "deliverables": [
+        "subscriptions",
+        "payments",
+        "wallets",
+        "refunds/withdrawals",
+        "advances",
+        "payroll dues"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Customer service module",
+      "deliverables": [
+        "workspace",
+        "cases",
+        "distribution",
+        "team",
+        "QA",
+        "communication history",
+        "reports"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Analytics and settings",
+      "deliverables": [
+        "consolidated reports",
+        "admin users",
+        "roles",
+        "permissions",
+        "settings",
+        "audit trail"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "Migration QA and release",
+      "deliverables": [
+        "functional parity checklist",
+        "route compatibility",
+        "access-control tests",
+        "RTL/responsive tests",
+        "build and typecheck",
+        "release checklist"
+      ]
+    }
+  ],
+  "current_known_limitations": [
+    "The supplied ZIP does not include package.json, so exact dependency versions and runnable scripts cannot be established from this archive alone.",
+    "The route inventory identifies page entry points, not every behavior inside each page.",
+    "The proposed merge map is provisional until each page's source code, actions, forms, data models, and API dependencies are audited.",
+    "No backend API contract should be assumed from the route names alone."
+  ],
+  "antigravity_instructions": {
+    "first_task": "Read this JSON and produce a detailed legacy audit plan. Do not generate the new app yet.",
+    "must_not": [
+      "Do not edit or overwrite the legacy project.",
+      "Do not copy old page layouts or styles into the new project.",
+      "Do not delete routes or features.",
+      "Do not invent API endpoints, schemas, or authentication behavior.",
+      "Do not implement all modules in one pass."
+    ],
+    "required_first_outputs": [
+      "LEGACY_FUNCTIONAL_INVENTORY.md",
+      "ROUTE_MIGRATION_MAP.md",
+      "FEATURE_DEPENDENCY_MAP.md",
+      "OPEN_QUESTIONS.md"
+    ],
+    "completion_gate": "Wait for human review and approval of the audit documents before scaffolding or implementing the new project."
+  }
+}

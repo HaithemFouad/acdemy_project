@@ -1,26 +1,189 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Brand Identity Palette (Human Raising Academy) */
+  --hra-brand-purple: #552f82;
+  --hra-brand-purple-light: #7653b5;
+  --hra-brand-ocean: #3881b1;
+  --hra-brand-turquoise: #29a7c8;
+  --hra-brand-cyan: #41c0f0;
+
+  /* Brand Gradients (Use selectively for highlights & accents) */
+  --hra-gradient-brand: linear-gradient(
+    120deg,
+    #552f82 0%,
+    #3881b1 55%,
+    #29a7c8 100%
+  );
+  --hra-gradient-purple: linear-gradient(135deg, #552f82 0%, #7653b5 100%);
+  --hra-gradient-ocean: linear-gradient(135deg, #2476a8 0%, #41c0f0 100%);
+  --hra-gradient-cyan: linear-gradient(135deg, #29a7c8 0%, #41c0f0 100%);
+
+  /* Layout & Elevation */
+  --hra-radius-sm: 0.5rem;
+  --hra-radius-md: 0.75rem;
+  --hra-radius-lg: 1rem;
+  --hra-radius-xl: 1.25rem;
+}
+
+/* Dark Mode (Default Theme for First-Time Visitors) */
+:root,
+html.dark {
+  color-scheme: dark;
+
+  --hra-bg-canvas: #0b0d14;
+  --hra-bg-surface-secondary: #10141f;
+  --hra-bg-surface: #151a27;
+  --hra-bg-surface-elevated: #1b2232;
+  --hra-bg-surface-muted: #222b3e;
+  --hra-bg-overlay: rgba(11, 13, 20, 0.78);
+
+  --hra-border-subtle: #20283a;
+  --hra-border-default: #273044;
+  --hra-border-strong: #36425c;
+
+  --hra-text-primary: #f4f6fc;
+  --hra-text-secondary: #a8b2c5;
+  --hra-text-muted: #78849b;
+  --hra-text-on-accent: #ffffff;
+
+  --hra-primary: #8b5cf6;
+  --hra-primary-hover: #7653b5;
+  --hra-primary-soft: rgba(139, 92, 246, 0.16);
+  --hra-primary-border: rgba(139, 92, 246, 0.38);
+
+  --hra-secondary: #29b6d1;
+  --hra-secondary-hover: #41c0f0;
+  --hra-secondary-soft: rgba(41, 182, 209, 0.15);
+  --hra-secondary-border: rgba(41, 182, 209, 0.36);
+
+  --hra-success: #10b981;
+  --hra-success-soft: rgba(16, 185, 129, 0.15);
+  --hra-warning: #f59e0b;
+  --hra-warning-soft: rgba(245, 158, 11, 0.15);
+  --hra-danger: #f43f5e;
+  --hra-danger-soft: rgba(244, 63, 94, 0.15);
+  --hra-info: #41c0f0;
+  --hra-info-soft: rgba(65, 192, 240, 0.14);
+
+  --hra-shadow-card: 0 10px 28px -12px rgba(0, 0, 0, 0.65);
+  --hra-shadow-elevated: 0 16px 36px -12px rgba(0, 0, 0, 0.72);
+}
+
+/* Light Mode (Enterprise Light Theme) */
+html.light {
+  color-scheme: light;
+
+  --hra-bg-canvas: #f4f6fa;
+  --hra-bg-surface-secondary: #edf1f7;
+  --hra-bg-surface: #ffffff;
+  --hra-bg-surface-elevated: #ffffff;
+  --hra-bg-surface-muted: #eef2f8;
+  --hra-bg-overlay: rgba(32, 36, 58, 0.45);
+
+  --hra-border-subtle: #e8ecf4;
+  --hra-border-default: #e1e6ef;
+  --hra-border-strong: #c7d0df;
+
+  --hra-text-primary: #20243a;
+  --hra-text-secondary: #626d80;
+  --hra-text-muted: #8993a5;
+  --hra-text-on-accent: #ffffff;
+
+  --hra-primary: #552f82;
+  --hra-primary-hover: #7653b5;
+  --hra-primary-soft: rgba(85, 47, 130, 0.1);
+  --hra-primary-border: rgba(85, 47, 130, 0.28);
+
+  --hra-secondary: #248fb5;
+  --hra-secondary-hover: #29a7c8;
+  --hra-secondary-soft: rgba(36, 143, 181, 0.11);
+  --hra-secondary-border: rgba(36, 143, 181, 0.3);
+
+  --hra-success: #059669;
+  --hra-success-soft: rgba(5, 150, 105, 0.12);
+  --hra-warning: #d97706;
+  --hra-warning-soft: rgba(217, 119, 6, 0.12);
+  --hra-danger: #e11d48;
+  --hra-danger-soft: rgba(225, 29, 72, 0.11);
+  --hra-info: #248fb5;
+  --hra-info-soft: rgba(36, 143, 181, 0.11);
+
+  --hra-shadow-card:
+    0 1px 3px rgba(32, 36, 58, 0.06), 0 8px 22px -8px rgba(32, 36, 58, 0.08);
+  --hra-shadow-elevated: 0 12px 30px -10px rgba(32, 36, 58, 0.12);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--hra-bg-canvas);
+  --color-surface-secondary: var(--hra-bg-surface-secondary);
+  --color-surface: var(--hra-bg-surface);
+  --color-surface-elevated: var(--hra-bg-surface-elevated);
+  --color-surface-muted: var(--hra-bg-surface-muted);
+  --color-overlay: var(--hra-bg-overlay);
+
+  --color-border-subtle: var(--hra-border-subtle);
+  --color-border-default: var(--hra-border-default);
+  --color-border-strong: var(--hra-border-strong);
+
+  --color-text-primary: var(--hra-text-primary);
+  --color-text-secondary: var(--hra-text-secondary);
+  --color-text-muted: var(--hra-text-muted);
+  --color-text-on-accent: var(--hra-text-on-accent);
+
+  --color-primary: var(--hra-primary);
+  --color-primary-hover: var(--hra-primary-hover);
+  --color-primary-soft: var(--hra-primary-soft);
+  --color-primary-border: var(--hra-primary-border);
+
+  --color-secondary: var(--hra-secondary);
+  --color-secondary-hover: var(--hra-secondary-hover);
+  --color-secondary-soft: var(--hra-secondary-soft);
+  --color-secondary-border: var(--hra-secondary-border);
+
+  --color-success: var(--hra-success);
+  --color-success-soft: var(--hra-success-soft);
+  --color-warning: var(--hra-warning);
+  --color-warning-soft: var(--hra-warning-soft);
+  --color-danger: var(--hra-danger);
+  --color-danger-soft: var(--hra-danger-soft);
+  --color-info: var(--hra-info);
+  --color-info-soft: var(--hra-info-soft);
+
+  --font-sans: var(--font-cairo), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  border-color: var(--hra-border-subtle);
 }
 
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--hra-bg-canvas);
+  color: var(--hra-text-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+/* Custom subtle scrollbars respecting active theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--hra-bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--hra-border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--hra-primary);
 }

@@ -1,0 +1,149 @@
+import type { PermissionKey } from "@/domain/rbac";
+
+export interface NavItem {
+  key: string;
+  label: string;
+  href: string;
+  requiredPermission?: PermissionKey;
+  phase?: string;
+  disabled?: boolean;
+}
+
+export interface NavSection {
+  key: string;
+  label: string;
+  description: string;
+  iconName:
+    | "layout-dashboard"
+    | "graduation-cap"
+    | "users"
+    | "wallet"
+    | "headset"
+    | "bar-chart-3"
+    | "settings";
+  deferred?: boolean;
+  items: NavItem[];
+}
+
+export const ADMIN_NAV_SECTIONS: NavSection[] = [
+  {
+    key: "overview",
+    label: "نظرة عامة",
+    description: "لوحة المتابعة التنفيذية وحالة المرحلة",
+    iconName: "layout-dashboard",
+    items: [
+      {
+        key: "overview-main",
+        label: "لوحة المتابعة التنفيذية",
+        href: "/admin/overview",
+      },
+    ],
+  },
+  {
+    key: "people",
+    label: "الموارد البشرية",
+    description: "الموظفون، الحضور، الإجازات، الرواتب، والسلف",
+    iconName: "users",
+    items: [
+      { key: "hr-dash", label: "لوحة الموارد البشرية", href: "/admin/people/dashboard", requiredPermission: "people.dashboard.view", phase: "P1" },
+      { key: "hr-emp", label: "دليل الموظفين", href: "/admin/people/employees", requiredPermission: "people.employees.view", phase: "P1" },
+      { key: "hr-att", label: "الحضور والانصراف", href: "/admin/people/attendance", requiredPermission: "people.attendance.view", phase: "P1" },
+      { key: "hr-leaves", label: "الإجازات والسياسات", href: "/admin/people/leaves", requiredPermission: "people.leaves.view", phase: "P1" },
+      { key: "hr-payroll", label: "الرواتب والتعديلات", href: "/admin/people/payroll", requiredPermission: "people.payroll.view", phase: "P1" },
+      { key: "hr-perf", label: "التقييم والمخالفات", href: "/admin/people/performance", requiredPermission: "people.performance.view", phase: "P1" },
+      { key: "hr-tasks", label: "المهام والتقارير اليومية", href: "/admin/people/tasks-reports", requiredPermission: "people.tasks_reports.view", phase: "P1" },
+      { key: "hr-teachers", label: "شؤون المعلمين", href: "/admin/people/teacher-affairs", requiredPermission: "people.teacher_affairs.view", phase: "P1" },
+      { key: "hr-adv", label: "السلف الوظيفية", href: "/admin/people/advances", requiredPermission: "people.advances.view", phase: "P1" },
+    ],
+  },
+  {
+    key: "academics",
+    label: "الأكاديمية والتقنية",
+    description: "المناهج، المعلمون، المجموعات، والجداول",
+    iconName: "graduation-cap",
+    items: [
+      { key: "acad-dash", label: "لوحة العمليات", href: "/admin/academics/dashboard", requiredPermission: "academics.dashboard.view", phase: "P2" },
+      { key: "acad-courses", label: "المناهج والمسارات", href: "/admin/academics/courses", requiredPermission: "academics.courses.view", phase: "P2" },
+      { key: "acad-teachers", label: "المعلمون والبدائل", href: "/admin/academics/teachers", requiredPermission: "academics.teachers.view", phase: "P2" },
+      { key: "acad-groups", label: "المجموعات", href: "/admin/academics/groups", requiredPermission: "academics.groups.view", phase: "P2" },
+      { key: "acad-schedules", label: "الجداول والحصص", href: "/admin/academics/schedules", requiredPermission: "academics.schedules.view", phase: "P2" },
+      { key: "acad-waitlists", label: "قوائم الانتظار", href: "/admin/academics/waitlists", requiredPermission: "academics.waitlists.view", phase: "P2" },
+    ],
+  },
+  {
+    key: "finance",
+    label: "المالية والحسابات",
+    description: "الاشتراكات، المدفوعات، الموافقات المؤقتة، والمحافظ",
+    iconName: "wallet",
+    items: [
+      { key: "fin-dash", label: "لوحة المالية", href: "/admin/finance/dashboard", requiredPermission: "finance.dashboard.view", phase: "P3" },
+      { key: "fin-subs", label: "الاشتراكات والتجديد", href: "/admin/finance/subscriptions", requiredPermission: "finance.subscriptions.view", phase: "P3" },
+      { key: "fin-pay", label: "المدفوعات والموافقات المؤقتة", href: "/admin/finance/payments", requiredPermission: "finance.payments.view", phase: "P3" },
+      { key: "fin-wal", label: "المحافظ العائلية", href: "/admin/finance/wallets", requiredPermission: "finance.wallets.view", phase: "P3" },
+      { key: "fin-ref", label: "طلبات الاسترداد والسحب", href: "/admin/finance/refunds", requiredPermission: "finance.refunds.view", phase: "P3" },
+      { key: "fin-adv", label: "صرف السلف", href: "/admin/finance/employee-advances", requiredPermission: "finance.employee_advances.view", phase: "P3" },
+      { key: "fin-dues", label: "مستحقات المعلمين", href: "/admin/finance/payroll-dues", requiredPermission: "finance.payroll_dues.view", phase: "P3" },
+    ],
+  },
+  {
+    key: "cs",
+    label: "خدمة العملاء",
+    description: "المتابعة، المكالمات، توزيع الحالات، والجودة",
+    iconName: "headset",
+    items: [
+      { key: "cs-dash", label: "لوحة خدمة العملاء", href: "/admin/customer-service/dashboard", requiredPermission: "cs.dashboard.view", phase: "P4" },
+      { key: "cs-work", label: "مساحة العمل والمهام", href: "/admin/customer-service/workspace", requiredPermission: "cs.workspace.view", phase: "P4" },
+      { key: "cs-cases", label: "حالات المتابعة والمكالمات", href: "/admin/customer-service/cases", requiredPermission: "cs.cases.view", phase: "P4" },
+      { key: "cs-dist", label: "توزيع الحالات", href: "/admin/customer-service/distribution", requiredPermission: "cs.distribution.view", phase: "P4" },
+      { key: "cs-team", label: "الفريق وقيادة الوردية", href: "/admin/customer-service/team", requiredPermission: "cs.team.view", phase: "P4" },
+      { key: "cs-qa", label: "تقييم الجودة (QA)", href: "/admin/customer-service/qa", requiredPermission: "cs.qa.view", phase: "P4" },
+      { key: "cs-comm", label: "سجل التواصل", href: "/admin/customer-service/communications", requiredPermission: "cs.communications.view", phase: "P4" },
+      { key: "cs-rep", label: "سجل التقارير", href: "/admin/customer-service/reports", requiredPermission: "cs.reports.view", phase: "P4" },
+    ],
+  },
+  {
+    key: "analytics",
+    label: "التحليلات (مؤجل)",
+    description: "التقارير التنفيذية المجمعة — المرحلة 5",
+    iconName: "bar-chart-3",
+    deferred: true,
+    items: [
+      { key: "ana-exec", label: "التقارير التنفيذية", href: "/admin/analytics", requiredPermission: "analytics.executive_reports.view", phase: "P5", disabled: true },
+    ],
+  },
+  {
+    key: "settings",
+    label: "الإعدادات (مؤجل)",
+    description: "الفروع، العملات، الصلاحيات، وسجل التدقيق — المرحلة 5",
+    iconName: "settings",
+    deferred: true,
+    items: [
+      { key: "set-sys", label: "الفروع والعملات والصلاحيات", href: "/admin/settings", requiredPermission: "settings.roles.view", phase: "P5", disabled: true },
+    ],
+  },
+];
+
+export interface BreadcrumbSegment {
+  label: string;
+  href?: string;
+}
+
+export function getBreadcrumbs(pathname: string): BreadcrumbSegment[] {
+  const crumbs: BreadcrumbSegment[] = [
+    { label: "الإدارة", href: "/admin/overview" },
+  ];
+
+  for (const section of ADMIN_NAV_SECTIONS) {
+    for (const item of section.items) {
+      if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
+        if (section.key !== "overview") {
+          crumbs.push({ label: section.label });
+        }
+        crumbs.push({ label: item.label, href: item.href });
+        return crumbs;
+      }
+    }
+  }
+
+  return crumbs;
+}
