@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "react-native-design": {
+      "commit": "c96b5f6552dba32e4492307493ee613581430715",
+      "computedHash": "b2fd6aef0d35018c5d7eba1e5c5a3c538f762d5b0f3e8c84eb16e9b4c8c3a06f",
+      "skillPath": "plugins/ui-design/skills/react-native-design/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "security-audit": {
+      "commit": "c1c8a8c1471069fb0e188eeaff69b8e8db6564a8",
+      "computedHash": "8513eb3b2c39b8d05ef4f47b32ef4d18280b93a5efb91d8df6272f7435034af5",
+      "skillPath": "skills/security-audit/SKILL.md",
+      "source": "cloudflare/security-audit-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

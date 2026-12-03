@@ -46,7 +46,10 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
     iconName: "users",
     items: [
       { key: "hr-dash", label: "لوحة الموارد البشرية", href: "/admin/people/dashboard", requiredPermission: "people.dashboard.view", phase: "P1" },
+      { key: "hr-branches", label: "الفروع والمواقع", href: "/admin/people/branches", requiredPermission: "people.employees.view", phase: "P1" },
+      { key: "hr-depts", label: "الأقسام والمواعيد", href: "/admin/people/departments", requiredPermission: "people.employees.view", phase: "P1" },
       { key: "hr-emp", label: "دليل الموظفين", href: "/admin/people/employees", requiredPermission: "people.employees.view", phase: "P1" },
+      { key: "hr-transfers", label: "نقل الموظفين", href: "/admin/people/transfers", requiredPermission: "people.employees.view", phase: "P1" },
       { key: "hr-att", label: "الحضور والانصراف", href: "/admin/people/attendance", requiredPermission: "people.attendance.view", phase: "P1" },
       { key: "hr-leaves", label: "الإجازات والسياسات", href: "/admin/people/leaves", requiredPermission: "people.leaves.view", phase: "P1" },
       { key: "hr-payroll", label: "الرواتب والتعديلات", href: "/admin/people/payroll", requiredPermission: "people.payroll.view", phase: "P1" },

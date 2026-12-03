@@ -1,7 +1,7 @@
 # Phase 1 Implementation Plan — People & HR
 
 **Status:** Recommended Sequence (Awaiting Explicit Approval — Do Not Start Implementation Yet)  
-**Target:** Implement `10` consolidated V2 screens under `/admin/people/*` using Phase 0 Dark/Light theme, Arabic RTL, `ServiceRegistry` ports, `Money` + `Branch` contracts, and `<PermissionGate>` visibility checks.
+**Target:** Implement **9 Sidebar screens + 2 sub-pages** (`11` V2 App Router pages + `1` index redirect + `2` modal states) under `/admin/people/*` using Phase 0 Dark/Light theme, Arabic RTL, `ServiceRegistry` ports, `Money` + `Branch` contracts, and `<PermissionGate>` visibility checks.
 
 ---
 
@@ -19,13 +19,13 @@
   - 5-section onboarding form + Team Lead creation + Department/Branch Transfer tool (`transferHistory`) preserved.
   - CEO lock enforced in UI visibility; CSV export works.
 
-### Unit 1.2: Attendance, Violations & Performance Evaluations
-- **Routes:** `/admin/people/attendance`, `/admin/people/performance` (`?tab=evaluations|violations`).
+### Unit 1.2: Attendance, Violations & Evaluations *(Independent Domains)*
+- **Routes:** `/admin/people/attendance`, `/admin/people/performance` (`?tab=evaluations` | `?tab=violations`).
 - **Dependencies:** Unit 1.1 (Employee & Branch directory).
 - **Acceptance Criteria:**
-  - URL-driven date switcher & filters on Attendance; `تسجيل عذر` action wired cleanly.
-  - Violations `MAX_UNRESOLVED = 3`, `STREAK_DAYS = 4`, and `إلغاء الخصم` wired; copy-paste modal title bug fixed.
-  - 4-pillar Evaluation engine (`30/25/30/15`), Weights Editor, Decision Modal, and 360° Scorecard Drawer preserved.
+  - URL-driven date switcher & filters on Attendance; `تسجيل عذر` behavior confirmed before wiring.
+  - Evaluations and Violations maintain **separate** state stores, workflows, and permissions (`people.evaluations.*` vs. `people.violations.*`) inside the shared `/performance` container.
+  - Violations `MAX_UNRESOLVED = 3`, `STREAK_DAYS = 4`, and copy-paste modal title fix; Evaluations 4-pillar engine (`30/25/30/15`), Weights Editor, Decision Modal, and 360° Scorecard Drawer preserved.
 
 ### Unit 1.3: Leaves & Policies
 - **Route:** `/admin/people/leaves` (`?tab=requests|policies`).
@@ -58,6 +58,6 @@
 
 ## 2. Phase 1 Exit Criteria
 
-- All `10` V2 routes verified in **Dark Mode** and **Light Mode** across Desktop (`1440px`), Tablet (`768px`), and Mobile (`390px`).
+- All `9` Sidebar screens and `2` sub-pages (`11` V2 pages) verified in **Dark Mode** and **Light Mode** across Desktop (`1440px`), Tablet (`768px`), and Mobile (`390px`).
 - All `17` legacy `/admin/hr/*` routes have working redirects.
 - `npx.cmd tsc --noEmit`, `npm.cmd run lint`, and `npm.cmd run build` pass with zero errors.

@@ -1,69 +1,67 @@
 # People & HR Screen Merge Plan — Human Raising Academy Admin V2
 
-**Status:** Phase 1 Discovery Proposal (Aligned with `ROUTE_MIGRATION_MAP.md` & `legacy-project-map.json`)  
-**Summary:** Consolidates **17 legacy `/admin/hr/*` routes** into **10 cohesive V2 screens/routes** under `/admin/people/*`, preserving 100% of verified legacy workflows and governance boundaries.
+**Status:** Phase 1 Discovery (Unified with `admin-nav.ts` and `ROUTE_MIGRATION_MAP.md`)  
+**Summary:** Consolidates **17 legacy `/admin/hr/*` routes** into:
+- **9 Main Sidebar Screens** (listed in `src/lib/navigation/admin-nav.ts`)
+- **2 Dedicated Sub-Pages** (not in Sidebar: `/employees/new`, `/employees/[id]`)
+- **2 Modal Query States** inside `[id]` (not separate routes: `?modal=edit`, `?modal=documents`)
+- **1 Index Redirect** (`/admin/people` → `/admin/people/dashboard`)
 
 ---
 
-## 1. Route Consolidation Summary (`17` → `10` V2 Routes)
+## 1. Unified Screen & Route Table
 
-| # | Proposed V2 Route | Legacy Source Route(s) | Action |
-|---|---|---|---|
-| 1 | `/admin/people/dashboard` | `/admin/hr` (redirect), `/admin/hr/dashboard` | 1:1 Migrate + index redirect |
-| 2 | `/admin/people/employees` | `/admin/hr/employees` | 1:1 Migrate (Directory) |
-| 3 | `/admin/people/employees/new` | `/admin/hr/add-employees/new` | Repath into `/employees/new` |
-| 4 | `/admin/people/employees/[id]` | `/admin/hr/employees/[id]`, `.../edit`, `.../documents` | **Merge** 3 routes into 1 + modal query params |
-| 5 | `/admin/people/attendance` | `/admin/hr/attendance` | 1:1 Migrate |
-| 6 | `/admin/people/leaves` | `/admin/hr/leave-requests`, `/admin/hr/leave-policies` | **Merge** into tabbed screen (`requests` + `policies`) |
-| 7 | `/admin/people/payroll` | `/admin/hr/payroll`, `/admin/hr/deductions-bonuses` | **Merge** into tabbed screen (`payroll` + `adjustments`) |
-| 8 | `/admin/people/performance` | `/admin/hr/employee-evaluations`, `/admin/hr/violations` | **Merge** into tabbed screen (`evaluations` + `violations`) |
-| 9 | `/admin/people/tasks-reports` | `/admin/hr/tasks-daily-reports` | 1:1 Migrate |
-| 10 | `/admin/people/teacher-affairs` | `/admin/hr/teachers-hr` | 1:1 Migrate |
-| 11* | `/admin/people/advances` | `/admin/hr/advance-requests` | 1:1 Migrate |
+| Category | V2 Route / State | In Sidebar? | Legacy Source Route(s) | Merge / Action |
+|---|---|---|---|---|
+| **Index Redirect** | `/admin/people` → `/admin/people/dashboard` | No | `/admin/hr` | Index redirect |
+| **Main Screen 1** | `/admin/people/dashboard` | Yes | `/admin/hr/dashboard` | 1:1 Migrate |
+| **Main Screen 2** | `/admin/people/employees` | Yes | `/admin/hr/employees` | 1:1 Migrate (Directory) |
+| **Sub-Page A** | `/admin/people/employees/new` | No (linked from Directory) | `/admin/hr/add-employees/new` | Repath sub-page |
+| **Sub-Page B** | `/admin/people/employees/[id]` | No (linked from Directory) | `/admin/hr/employees/[id]` | 360° Employee Profile |
+| **Modal State 1** | `/admin/people/employees/[id]?modal=edit` | No (Modal) | `/admin/hr/employees/[id]/edit` | Merged into `[id]` modal |
+| **Modal State 2** | `/admin/people/employees/[id]?modal=documents` | No (Modal) | `/admin/hr/employees/[id]/documents` | Merged into `[id]` modal |
+| **Main Screen 3** | `/admin/people/attendance` | Yes | `/admin/hr/attendance` | 1:1 Migrate |
+| **Main Screen 4** | `/admin/people/leaves` | Yes | `/admin/hr/leave-requests`, `/admin/hr/leave-policies` | **Merge** into 2 tabs (`requests` + `policies`) |
+| **Main Screen 5** | `/admin/people/payroll` | Yes | `/admin/hr/payroll`, `/admin/hr/deductions-bonuses` | **Merge** into 2 tabs (`payroll` + `adjustments`) |
+| **Main Screen 6** | `/admin/people/performance` | Yes | `/admin/hr/employee-evaluations`, `/admin/hr/violations` | **Shared Navigation Container Only** (`?tab=evaluations` \| `?tab=violations`) |
+| **Main Screen 7** | `/admin/people/tasks-reports` | Yes | `/admin/hr/tasks-daily-reports` | 1:1 Migrate |
+| **Main Screen 8** | `/admin/people/teacher-affairs` | Yes | `/admin/hr/teachers-hr` | 1:1 Migrate |
+| **Main Screen 9** | `/admin/people/advances` | Yes | `/admin/hr/advance-requests` | 1:1 Migrate |
 
-*(Note: `/admin/people/employees/new` is a dedicated creation sub-route of `employees`; counting `/admin/people/*` primary screens yields 10 top-level modules + `[id]`/`new` sub-routes, matching `admin-nav.ts` and `ROUTE_MIGRATION_MAP.md`.)*
+**Exact Totals:** `9` Sidebar main screens + `2` sub-pages = **`11` V2 App Router pages** (+ `1` index redirect + `2` modal query states), covering **100% of the 17 legacy routes**.
 
 ---
 
 ## 2. Screen Merge Decisions & Rationale
 
-### 2.1 Merge: Employee 360° Profile + Edit + Documents (`3` → `1`)
-- **Legacy:** `/admin/hr/employees/[id]`, `/employees/[id]/edit`, `/employees/[id]/documents`.
-- **Reason:** In the legacy codebase, `/edit` and `/documents` already rendered `EmployeeProfileShell` with `initialModal="edit"` or `"documents"`. Keeping them as separate App Router pages duplicates routing boilerplate.
-- **V2 Design:** Single `/admin/people/employees/[id]` route supporting `?modal=edit` and `?modal=documents` for deep-linking and legacy redirect compatibility.
+### 2.1 Employee Profile + Edit + Documents (`3` legacy routes → `1` Sub-Page + `2` Modals)
+- **Legacy:** `/employees/[id]`, `/employees/[id]/edit`, `/employees/[id]/documents`.
+- **Verified Legacy Behavior:** `/edit` and `/documents` already rendered `EmployeeProfileShell` with `initialModal="edit"` or `"documents"`.
+- **V2 Decision:** Keep `/admin/people/employees/[id]` as the single sub-page and open Edit/Documents via `?modal=edit` and `?modal=documents` (preserving legacy URLs via redirects).
 
-### 2.2 Merge: Leave Requests + Leave Policies (`2` → `1`)
+### 2.2 Leave Requests + Leave Policies (`2` → `1` Main Screen with 2 Tabs)
 - **Legacy:** `/admin/hr/leave-requests` and `/admin/hr/leave-policies`.
-- **Reason:** Leave approval decisions depend directly on employee leave balances and versioned salary-effect policies (`annual`, `sick`, `emergency`, `unpaid`). Legacy `leave-policies` even had a broken back-link to `/admin/dashbord/hr/leave-requests`.
-- **V2 Design:** `/admin/people/leaves` with tabs `الطلبات` (default) and `السياسات والأرصدة` (`?tab=policies`), gated by granular permissions so policy editing can be restricted separately from request approval.
+- **Rationale:** Leave approvals depend directly on balances and versioned salary-effect policies (`annual`, `sick`, `emergency`, `unpaid`).
+- **V2 Decision:** `/admin/people/leaves` with `الطلبات` (default) and `السياسات والأرصدة` (`?tab=policies`), with separate permissions for approving requests vs. editing policies/balances.
 
-### 2.3 Merge: Payroll + Deductions & Bonuses (`2` → `1`)
+### 2.3 Payroll + Deductions & Bonuses (`2` → `1` Main Screen with 2 Tabs)
 - **Legacy:** `/admin/hr/payroll` and `/admin/hr/deductions-bonuses`.
-- **Reason:** `deductions-bonuses` is the adjustment ledger (`hr_action` lines) for a specific `payroll_period`, and locks when that period is approved in `payroll`. Legacy had a sticky bar constantly jumping between the two screens.
-- **V2 Design:** `/admin/people/payroll` with tabs `كشف الرواتب` (default) and `الخصومات والمكافآت` (`?tab=adjustments`), sharing the `periodId` + `currency` header context.
+- **Rationale:** Adjustments (`hr_action`) belong to a `payroll_period` and lock when the period is approved.
+- **V2 Decision:** `/admin/people/payroll` with `كشف الرواتب` and `الخصومات والمكافآت` (`?tab=adjustments`) sharing the `periodId` + `currency` selector.
 
-### 2.4 Merge: Employee Evaluations + Violations (`2` → `1`)
-- **Legacy:** `/admin/hr/employee-evaluations` and `/admin/hr/violations`.
-- **Reason:** Discipline (`15%` weight) and unresolved violations (`>= 3` triggers `terminate_remove` recommendation) feed directly into the 4-pillar evaluation engine.
-- **V2 Design:** `/admin/people/performance` with tabs `التقييمات الدورية` (default) and `المخالفات ونقاط الانضباط` (`?tab=violations`).
+### 2.4 Evaluations & Violations (`/admin/people/performance` — Navigation Container Only)
+- **Rule:** While grouped under `/admin/people/performance` (`?tab=evaluations` and `?tab=violations`) for sidebar simplicity, **Evaluations and Violations remain strictly independent domains**:
+  - **Independent Workflows:** Monthly/quarterly 4-pillar cycle (`retain_reward | probation_pip | terminate_remove`) vs. daily/monthly attendance violation & 4-day correction streak (`MAX_UNRESOLVED = 3`, `STREAK_DAYS = 4`).
+  - **Independent Data & Ledgers:** `EvaluationRecord` vs. `ViolationRecord` (only discipline summary points/counts are read by evaluations; records are never merged).
+  - **Independent Permissions:** `people.evaluations.*` vs. `people.violations.*`.
+  - **Independent States:** Evaluation cycle decision states vs. violation deduction states (`none | active | cancelled`).
 
 ---
 
 ## 3. Screens That Must Remain Separate
 
-1. **`/admin/people/employees` vs. `/admin/people/employees/new`:**
-   - The 5-section onboarding form (basic/branch, org/team-lead creation, transfer tool, schedule, salary contract, access role) is dense enough to warrant its own focused route `/employees/new` rather than cramping it into a small modal.
-2. **`/admin/people/attendance`:**
-   - Daily operational time-tracking with URL-driven date switching and check-in logs has a distinct daily cadence from monthly performance evaluations or leave requests.
-3. **`/admin/people/tasks-reports`:**
-   - Daily reports, task assignments, and overdue governance (`compensatory | violation | deduction`) serve daily operational oversight (and will later feed `/admin/analytics` in Phase 5).
-4. **`/admin/people/teacher-affairs`:**
-   - Teachers have specialized domain rules (`fixed | percentage | fixed_plus_percentage` contracts, 1h notice / 65m late session events, 120m substitute cap, class entitlements) that must not be diluted into generic employee records.
-5. **`/admin/people/advances`:**
-   - Has a strict 6-state lifecycle and cross-department lock handoff to Finance (`/admin/finance/employee-advances`), requiring dedicated pre-screening and audit trail UI.
-
----
-
-## 4. Legacy Redirect Compatibility
-
-All 17 legacy `/admin/hr/*` URLs (plus the broken `/admin/dashbord/hr*` typo paths) should be mapped via Next.js redirects to their V2 `/admin/people/*` destinations per [ROUTE_MIGRATION_MAP.md](file:///d:/human-raising-academy-admin-v2/docs/ROUTE_MIGRATION_MAP.md).
+- **`/admin/people/employees` vs. `/admin/people/employees/new`:** 5-section onboarding + Team Lead creation + transfer tool requires its own dedicated sub-page.
+- **`/admin/people/attendance`:** Daily URL-driven time-tracking & check-in log.
+- **`/admin/people/tasks-reports`:** Operational daily reports, task assignment, and overdue governance.
+- **`/admin/people/teacher-affairs`:** Specialized teacher contracts, session events, substitute cap (`120m`), and entitlements.
+- **`/admin/people/advances`:** Dedicated 6-state pre-screening workflow and Finance handoff lock.

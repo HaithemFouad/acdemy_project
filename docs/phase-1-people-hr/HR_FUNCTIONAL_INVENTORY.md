@@ -1,8 +1,43 @@
 # People & HR Functional Inventory — Human Raising Academy Admin V2
 
-**Status:** Phase 1 Discovery (Verified against Legacy Source & Audit Docs)  
+**Status:** Phase 1 Discovery (Directly Verified Against Legacy Source)  
 **Legacy Scope:** `17` routes (`45` source files) under `d:\human-raising-academy-v2\app\admin\(panel)\hr\`  
-**Rule:** Preserves 100% of verified legacy functionality, separates verified rules from unverified/ambiguous rules, and records all legacy bugs/unwired handlers.
+**Rule:** Preserves 100% of verified legacy functionality, classifies every feature (`Verified Working` | `Existing but Unwired` | `Proposed for V2` | `Unresolved`), and does not treat unwired UI buttons as confirmed business rules.
+
+---
+
+## 0. 17-Route Direct Source Inspection Matrix
+
+| # | Legacy Route | Inspected Source Files | Verification Status |
+|---|---|---|---|
+| 1 | `/admin/hr` | `hr/page.tsx` | Verified Directly in Source |
+| 2 | `/admin/hr/dashboard` | `hr/dashboard/page.tsx`, `data.ts` | Verified Directly in Source |
+| 3 | `/admin/hr/employees` | `hr/employees/Employees-view.tsx`, `page.tsx`, `data.ts` | Verified Directly in Source |
+| 4 | `/admin/hr/add-employees/new` | `hr/add-employees/new/data.ts`, `employee-form.tsx`, `page.tsx` | Verified Directly in Source |
+| 5 | `/admin/hr/employees/[id]` | `hr/employees/[id]/employee-profile-view.tsx`, `employee-profile-shell.tsx`, `page.tsx`, `profile-data.ts` | Verified Directly in Source |
+| 6 | `/admin/hr/employees/[id]/edit` | `hr/employees/[id]/edit/page.tsx` | Verified Directly in Source |
+| 7 | `/admin/hr/employees/[id]/documents` | `hr/employees/[id]/documents/page.tsx` | Verified Directly in Source |
+| 8 | `/admin/hr/attendance` | `hr/attendance/attendance-content.tsx`, `page.tsx`, `data.ts` | Verified Directly in Source |
+| 9 | `/admin/hr/leave-requests` | `hr/leave-requests/leave-requests-view.tsx`, `page.tsx`, `data.ts` | Verified Directly in Source |
+| 10 | `/admin/hr/leave-policies` | `hr/leave-policies/data.ts`, `leave-policies-view.tsx`, `page.tsx` | Verified Directly in Source |
+| 11 | `/admin/hr/payroll` | `hr/payroll/data.ts`, `payroll-view.tsx`, `page.tsx` | Verified Directly in Source |
+| 12 | `/admin/hr/deductions-bonuses` | `hr/deductions-bonuses/deductions-bonuses-view.tsx`, `page.tsx`, `data.ts` | Verified Directly in Source |
+| 13 | `/admin/hr/advance-requests` | `hr/advance-requests/advance-requests-view.tsx`, `data.ts`, `page.tsx` | Verified Directly in Source |
+| 14 | `/admin/hr/employee-evaluations` | `hr/employee-evaluations/employee-evaluations-view.tsx`, `page.tsx`, `data.ts` | Verified Directly in Source |
+| 15 | `/admin/hr/violations` | `hr/violations/data.ts`, `violations-content.tsx`, `page.tsx` | Verified Directly in Source |
+| 16 | `/admin/hr/tasks-daily-reports` | `hr/tasks-daily-reports/data.ts`, `tasks-daily-reports-view.tsx`, `page.tsx` | Verified Directly in Source |
+| 17 | `/admin/hr/teachers-hr` | `hr/teachers-hr/teachers-hr-view.tsx`, `data.ts`, `page.tsx` | Verified Directly in Source |
+
+---
+
+## 0.1 Functional Status Classification (Legacy vs. V2)
+
+| Classification | Examples Observed in Legacy HR | Treatment in V2 |
+|---|---|---|
+| **Verified Working** (local/URL state in legacy) | Employees filters/pagination/CSV export/CEO lock; Add Employee 5-section form & transfer tool; Employee `[id]` 5 tabs & Edit/Documents modals; Attendance URL date/filters; Leave Requests single & bulk `اعتماد`/`رفض`; Leave Policies versioned policy & inline balance edit; Payroll period `اعتماد الفترة` freeze; Deductions-Bonuses `ActionDialog` (draft-only); Advances 3-item checklist & `إرسال للحسابات` lock; Evaluations 4-pillar weights/decisions/CSV; Violations threshold/streak display; Tasks & Daily Reports assignment/audit/overdue modal/CSV; Teacher Affairs contracts, session events (`>=60m` notice, `>=65m` late), substitutes (`<=120m`). | Preserve 100% of verified behavior. |
+| **Existing but Unwired** (UI placeholder only; **NOT** treated as confirmed business rules) | • `dashboard`: Pending leave Approve/Reject buttons & `إلغاء الخصم` button.<br>• `attendance`: `FilePlus` (`تسجيل عذر`) button.<br>• `leave-requests`: Row `Eye` details button & `تصدير السجل` button.<br>• `payroll`: `تصدير كشف الرواتب` button.<br>• `deductions-bonuses`: `تصدير الكشف` button.<br>• `violations`: `إلغاء الخصم` button (and `اضافه موظف جديد` copy-paste header typo). | Documented as unwired; requires business confirmation in `HR_OPEN_QUESTIONS.md` before wiring. |
+| **Proposed for V2** | Consolidating 17 routes into 9 Sidebar screens + 2 sub-pages + 2 modal states; fixing broken `/admin/dashbord/hr*` links; unifying `Branch` & `Money`/`FxSnapshot` across all HR screens; wiring `ServiceRegistry` ports & `<PermissionGate>` visibility. | Subject to Phase 1 approval. |
+| **Unresolved** | Canonical branch catalog; `leave-policies` `salaryEffect` defaults (`mode: "unset"`); `payroll` sign convention & fixed-teacher disbursement path; exact deduction amount at `MAX_UNRESOLVED = 3`; required fields/audit notes for unwired buttons. | Must not be invented; tracked in `HR_OPEN_QUESTIONS.md`. |
 
 ---
 

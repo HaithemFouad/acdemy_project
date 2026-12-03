@@ -1,9 +1,12 @@
 "use client";
 
-import { Bell, Building2, Menu, Search, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Bell, Building2, LogOut, Menu, Search, ShieldCheck } from "lucide-react";
 import { useAccess } from "@/lib/rbac/permission-checker";
+import { logoutCeo } from "@/services/ceo-session";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { HeaderCheckoutPill } from "@/components/attendance/header-checkout-pill";
 import { BrandLogo } from "./brand-logo";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -12,7 +15,9 @@ interface TopbarProps {
 }
 
 export function Topbar({ onOpenMobileMenu }: TopbarProps) {
+  const router = useRouter();
   const access = useAccess();
+  const isCeo = access.roleId === "ceo";
 
   return (
     <header className="sticky top-0 z-30 flex h-[72px] shrink-0 items-center justify-between gap-4 border-b border-border-default bg-surface/90 px-4 backdrop-blur-md lg:px-6">
@@ -42,6 +47,9 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
       </div>
 
       <div className="flex items-center gap-2.5 sm:gap-3">
+        {/* Live Shift & Check-Out QR Pill (for regular staff, hidden for CEO) */}
+        {!isCeo ? <HeaderCheckoutPill variant="header" /> : null}
+
         {/* Multi-Branch Context Indicator (Backend-Agnostic Slot) */}
         <div
           className="hidden items-center gap-2 rounded-xl border border-secondary-border bg-secondary-soft px-3 py-1.5 text-xs font-semibold text-secondary sm:flex"
@@ -82,8 +90,22 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
             </div>
           </div>
           <Badge variant="primary" className="hidden md:inline-flex">
-            RTL
+            {isCeo ? "CEO" : "RTL"}
           </Badge>
+          {isCeo ? (
+            <button
+              type="button"
+              onClick={() => {
+                logoutCeo();
+                router.push("/admin/ceo-login");
+              }}
+              title="تسجيل خروج CEO Academy"
+              aria-label="تسجيل خروج CEO Academy"
+              className="grid size-7 place-items-center rounded-lg text-text-secondary hover:bg-danger-soft hover:text-danger cursor-pointer"
+            >
+              <LogOut size={14} />
+            </button>
+          ) : null}
         </div>
       </div>
     </header>

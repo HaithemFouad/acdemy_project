@@ -1,0 +1,49 @@
+import { Module } from "@nestjs/common";
+import { ConfigModule, ConfigService } from "@nestjs/config";
+import { APP_GUARD } from "@nestjs/core";
+import { MongooseModule } from "@nestjs/mongoose";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { AttendanceModule } from "./attendance/attendance.module";
+import { AuthModule } from "./auth/auth.module";
+import { BranchesModule } from "./branches/branches.module";
+import { DepartmentsModule } from "./departments/departments.module";
+import { EmployeesModule } from "./employees/employees.module";
+import { HrModule } from "./hr/hr.module";
+import { Branch, BranchSchema } from "./schemas/branch.schema";
+import { Department, DepartmentSchema } from "./schemas/department.schema";
+import { User, UserSchema } from "./schemas/user.schema";
+import { SeedService } from "./seed/seed.service";
+import { TransfersModule } from "./transfers/transfers.module";
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    MongooseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        uri: config.get<string>(
+          "MONGODB_URI",
+          "mongodb://127.0.0.1:27017/hra_admin_v2",
+        ),
+      }),
+    }),
+    MongooseModule.forFeature([
+      { name: User.name, schema: UserSchema },
+      { name: Branch.name, schema: BranchSchema },
+      { name: Department.name, schema: DepartmentSchema },
+    ]),
+    AuthModule,
+    AttendanceModule,
+    BranchesModule,
+    DepartmentsModule,
+    EmployeesModule,
+    TransfersModule,
+    HrModule,
+  ],
+  providers: [
+    SeedService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
+})
+export class AppModule {}

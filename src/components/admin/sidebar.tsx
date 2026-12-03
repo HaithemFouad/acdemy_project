@@ -470,7 +470,9 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                     const isItemActive =
                       pathname === item.href ||
                       pathname.startsWith(`${item.href}/`);
-                    const isImplemented = item.href === "/admin/overview";
+                    const isImplemented =
+                      item.href === "/admin/overview" ||
+                      item.href.startsWith("/admin/people");
 
                     if (!isImplemented) {
                       return (

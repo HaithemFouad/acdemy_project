@@ -14,7 +14,8 @@
 | Attendance | `people.attendance.view`, `people.attendance.excuse_absence` | Excuse action was unwired in legacy |
 | Leaves & Policies | `people.leaves.view`, `people.leaves.approve`, `people.leaves.reject`, `people.leave_policies.manage`, `people.leave_balances.edit` | Separate request approval from policy/balance editing |
 | Payroll & Adjustments | `people.payroll.view`, `people.payroll.approve_period`, `people.payroll.export`, `people.adjustments.create` | Adjustments locked after period approval |
-| Performance & Violations | `people.performance.view`, `people.performance.edit_weights`, `people.performance.decide`, `people.violations.reverse_deduction` | Separate weight/decision authority from viewing |
+| Evaluations | `people.evaluations.view`, `people.evaluations.edit_weights`, `people.evaluations.decide`, `people.evaluations.export` | Independent from Violations |
+| Violations & Discipline | `people.violations.view`, `people.violations.reverse_deduction` | Independent workflow, ledger & permissions from Evaluations |
 | Tasks & Daily Reports | `people.tasks_reports.view`, `people.tasks.assign`, `people.reports.audit`, `people.tasks.overdue_governance` | Deduction proposal requires Finance dual approval |
 | Teacher Affairs | `people.teacher_affairs.view`, `people.teacher_contracts.manage`, `people.teacher_events.approve`, `people.substitutes.approve` | Contract edits separated from event/sub approvals |
 | Advances | `people.advances.view`, `people.advances.screen`, `people.advances.forward_to_finance` | Forwarding locks HR edits |
