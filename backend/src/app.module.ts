@@ -4,6 +4,7 @@ import { APP_GUARD } from "@nestjs/core";
 import { MongooseModule } from "@nestjs/mongoose";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AttendanceModule } from "./attendance/attendance.module";
+import { AppController } from "./app.controller";
 import { AuthModule } from "./auth/auth.module";
 import { BranchesModule } from "./branches/branches.module";
 import { DepartmentsModule } from "./departments/departments.module";
@@ -26,6 +27,8 @@ import { TransfersModule } from "./transfers/transfers.module";
           "MONGODB_URI",
           "mongodb://127.0.0.1:27017/hra_admin_v2",
         ),
+        serverSelectionTimeoutMS: 5000,
+        retryWrites: true,
       }),
     }),
     MongooseModule.forFeature([
@@ -41,6 +44,7 @@ import { TransfersModule } from "./transfers/transfers.module";
     TransfersModule,
     HrModule,
   ],
+  controllers: [AppController],
   providers: [
     SeedService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -1,0 +1,10 @@
+node_modules
+.next
+backend
+unslop
+.agents
+.git
+.env
+.env.*
+!.env.example
+*.log

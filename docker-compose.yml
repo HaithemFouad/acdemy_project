@@ -1,0 +1,79 @@
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: hra-mongo
+    restart: unless-stopped
+    volumes:
+      - hra_mongo_data:/data/db
+    networks:
+      - hra_internal
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: hra-backend
+    restart: unless-stopped
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/hra_admin_v2}
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - hra_internal
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.haithem.tech/api/v1}
+        NEXT_PUBLIC_ATTENDANCE_APP_DOWNLOAD_URL: ${NEXT_PUBLIC_ATTENDANCE_APP_DOWNLOAD_URL:-https://humanraising.com/apps/hra-attendance.apk}
+    container_name: hra-frontend
+    restart: unless-stopped
+    env_file:
+      - path: ./.env.production
+        required: false
+    environment:
+      NODE_ENV: production
+      BACKEND_INTERNAL_URL: http://backend:4000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - hra_internal
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/admin/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  hra_mongo_data:
+    driver: local
+
+networks:
+  hra_internal:
+    driver: bridge
