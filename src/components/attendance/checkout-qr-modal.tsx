@@ -1,27 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Clock, LogOut, QrCode, ShieldAlert, X } from "lucide-react";
-import type { AttendanceScanResult, QrTokenDisplay } from "@/domain/attendance-qr";
-import {
-  BRANCH_GEOFENCES,
-  parseHHmmToMinutes,
-  simulateServerScanVerification,
-} from "@/lib/attendance/qr-engine";
+import { CheckCircle2, LogOut, X } from "lucide-react";
 import { QrDisplayCard } from "@/components/attendance/qr-display-card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-
-const CHECKOUT_TIME_PRESETS = [
-  { label: "07:45 م (قبل 8:00 م — مقفل)", hhmm: "19:45" },
-  { label: "08:05 م (انصراف متاح)", hhmm: "20:05" },
-];
+import { hrApiFetch } from "@/services/hr-api";
 
 export function CheckoutQrModal({
   open,
   onClose,
-  employeeId = "emp_1",
   branchId = "br_cairo",
   departmentId = "hr",
 }: {
@@ -32,53 +20,78 @@ export function CheckoutQrModal({
   departmentId?: string;
 }) {
   const router = useRouter();
-  const [simTime, setSimTime] = useState("20:05");
-  const [gpsMode, setGpsMode] = useState<"inside" | "outside">("inside");
-  const [currentToken, setCurrentToken] = useState<QrTokenDisplay | null>(null);
-  const [scanResult, setScanResult] = useState<AttendanceScanResult | null>(null);
-  const consumedRef = useRef(new Set<string>());
+  const [serverToken, setServerToken] = useState<{
+    tokenId: string;
+    expiresAt: string;
+  } | null>(null);
+  const [checkedOutDone, setCheckedOutDone] = useState(false);
 
-  if (!open) return null;
-
-  const simulatedMinutes = parseHHmmToMinutes(simTime);
-
-  const handleSimulateCheckout = () => {
-    if (!currentToken) return;
-    const fence = BRANCH_GEOFENCES[branchId] ?? BRANCH_GEOFENCES.br_cairo;
-    const gps =
-      gpsMode === "inside"
-        ? {
-            lat: fence.lat,
-            lng: fence.lng,
-            accuracyMeters: 20,
-            capturedAt: new Date().toISOString(),
-          }
-        : {
-            lat: fence.lat + 0.005,
-            lng: fence.lng + 0.005,
-            accuracyMeters: 25,
-            capturedAt: new Date().toISOString(),
-          };
-
-    const result = simulateServerScanVerification({
-      token: currentToken,
-      employeeId,
-      currentMinutes: simulatedMinutes,
-      gps,
-      consumedTokens: consumedRef.current,
-      checkedInToday: true,
-    });
-
-    setScanResult(result);
-    if (result.ok) {
-      setTimeout(() => {
-        onClose();
-        router.push("/admin/login");
-      }, 1100);
+  const issueCheckoutQr = useCallback(async () => {
+    try {
+      const res = await hrApiFetch<{ tokenId: string; expiresAt: string }>(
+        "/attendance/qr/self-checkout",
+        { method: "POST", body: JSON.stringify({}) },
+      );
+      if (res.tokenId) {
+        setServerToken(res);
+      }
+    } catch {
+      // Keep preview fallback if offline
     }
-  };
+  }, []);
 
-  return (
+  useEffect(() => {
+    if (!open) return;
+    const t = window.setTimeout(() => {
+      void issueCheckoutQr();
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [open, issueCheckoutQr]);
+
+  // Poll attendance status every 2s; when checked_out, revoke web session & close dashboard
+  useEffect(() => {
+    if (!open || checkedOutDone) return;
+    let cancelled = false;
+    let timer: number | undefined;
+
+    const pollStatus = async () => {
+      if (cancelled) return;
+      try {
+        const res = await hrApiFetch<{ status?: string }>("/attendance/status");
+        if (cancelled) return;
+        if (res.status === "checked_out") {
+          setCheckedOutDone(true);
+          await fetch("/api/backend/auth/logout", {
+            method: "POST",
+            credentials: "include",
+          }).catch(() => {});
+          if (typeof window !== "undefined") {
+            window.localStorage.removeItem("hra_v2_ceo_session");
+          }
+          window.setTimeout(() => {
+            onClose();
+            router.replace("/admin/login");
+          }, 900);
+          return;
+        }
+      } catch {
+        // Ignore transient poll failures
+      }
+      if (!cancelled) {
+        timer = window.setTimeout(pollStatus, 2000);
+      }
+    };
+
+    timer = window.setTimeout(pollStatus, 2000);
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [open, checkedOutDone, onClose, router]);
+
+  if (!open || typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
       role="dialog"
@@ -96,7 +109,7 @@ export function CheckoutQrModal({
                 تسجيل الانصراف الشخصي (QR)
               </h2>
               <p className="text-xs text-text-secondary">
-                امسح الرمز بتطبيق Android لإثبات التواجد وإغلاق وردية اليوم.
+                امسح الرمز بتطبيق Android لإثبات التواجد وإغلاق لوحة التحكم تلقائياً.
               </p>
             </div>
           </div>
@@ -111,6 +124,13 @@ export function CheckoutQrModal({
         </div>
 
         <div className="space-y-4">
+          {checkedOutDone ? (
+            <div className="flex items-center gap-2.5 rounded-xl border border-success/40 bg-success-soft p-4 text-sm font-semibold text-success">
+              <CheckCircle2 size={18} className="shrink-0" />
+              <span>تم تسجيل انصرافك بنجاح — جارٍ إغلاق لوحة التحكم...</span>
+            </div>
+          ) : null}
+
           <QrDisplayCard
             branchId={branchId}
             onBranchChange={() => {}}
@@ -120,79 +140,14 @@ export function CheckoutQrModal({
             onActionTypeChange={() => {}}
             allowedActions={["CHECK_OUT"]}
             lockScopeSelectors
-            simulatedMinutes={simulatedMinutes}
-            onTokenChange={setCurrentToken}
+            serverToken={serverToken}
+            onRefreshServerToken={() => {
+              void issueCheckoutQr();
+            }}
           />
-
-          {/* Pre-backend time & scan preview */}
-          <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-secondary p-3.5">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-text-primary">
-                <Clock size={13} className="text-secondary" />
-                <span>معاينة وقت الخادم ومحاكي المسح</span>
-              </span>
-              <Badge variant="secondary">بدون Backend بعد</Badge>
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-2">
-              <select
-                value={simTime}
-                onChange={(e) => {
-                  setSimTime(e.target.value);
-                  setScanResult(null);
-                }}
-                aria-label="توقيت الخادم الافتراضي للانصراف"
-                className="h-9 rounded-lg border border-border-default bg-surface-elevated px-2.5 text-xs text-text-primary"
-              >
-                {CHECKOUT_TIME_PRESETS.map((p) => (
-                  <option key={p.hhmm} value={p.hhmm}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={gpsMode}
-                onChange={(e) =>
-                  setGpsMode(e.target.value as "inside" | "outside")
-                }
-                aria-label="حالة GPS للانصراف"
-                className="h-9 rounded-lg border border-border-default bg-surface-elevated px-2.5 text-xs text-text-primary"
-              >
-                <option value="inside">داخل النطاق الجغرافي</option>
-                <option value="outside">خارج النطاق الجغرافي</option>
-              </select>
-            </div>
-
-            <Button
-              variant="primary"
-              size="sm"
-              className="w-full"
-              onClick={handleSimulateCheckout}
-            >
-              <QrCode size={15} />
-              <span>محاكاة مسح QR الانصراف الآن</span>
-            </Button>
-
-            {scanResult ? (
-              <div
-                className={`flex items-start gap-2 rounded-xl border p-3 text-xs font-semibold ${
-                  scanResult.ok
-                    ? "border-success/40 bg-success-soft text-success"
-                    : "border-danger/40 bg-danger-soft text-danger"
-                }`}
-              >
-                {scanResult.ok ? (
-                  <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
-                ) : (
-                  <ShieldAlert size={15} className="mt-0.5 shrink-0" />
-                )}
-                <span>{scanResult.messageAr}</span>
-              </div>
-            ) : null}
-          </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

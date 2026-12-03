@@ -25,6 +25,17 @@ export class AttendanceController {
   }
 
   @UseGuards(JwtAuthGuard, AudienceGuard)
+  @AllowedAudiences("web_admin")
+  @Post("qr/self-checkout")
+  async issueSelfCheckoutQr(@Req() req: { user: AuthenticatedUser }) {
+    return this.attendanceService.issueQrToken(
+      req.user.branchId,
+      req.user.departmentId,
+      "CHECK_OUT",
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, AudienceGuard)
   @AllowedAudiences("web_admin", "mobile_attendance")
   @Get("status")
   async status(@Req() req: { user: AuthenticatedUser }) {
