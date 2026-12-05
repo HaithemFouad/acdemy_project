@@ -34,6 +34,7 @@ export interface AuthenticatedUser {
 }
 
 const PROCESSING_TIMEOUT_MS = 10_000;
+const QR_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class AttendanceService {
@@ -55,7 +56,7 @@ export class AttendanceService {
   ) {
     const tokenId = `hra_${actionType === "CHECK_IN" ? "in" : "out"}_${randomBytes(12).toString("hex")}`;
     const issuedAt = new Date();
-    const expiresAt = new Date(issuedAt.getTime() + 30_000);
+    const expiresAt = new Date(issuedAt.getTime() + QR_TOKEN_TTL_MS);
 
     await this.qrTokenModel.create({
       tokenId,
@@ -146,7 +147,7 @@ export class AttendanceService {
       return {
         valid: false,
         outcome: "rejected_token_expired",
-        messageAr: "انتهت صلاحية رمز QR (30 ثانية) — يرجى مسح الرمز المحدّث.",
+        messageAr: "انتهت صلاحية رمز QR — يرجى إصدار رمز جديد.",
       };
     }
 
@@ -172,12 +173,12 @@ export class AttendanceService {
 
     if (
       token.channel === "kiosk" &&
-      token.consumedByEmployeeIds.includes(user.userId)
+      (token.status !== "pending" || token.consumedByEmployeeIds.length > 0)
     ) {
       return {
         valid: false,
         outcome: "rejected_token_reused",
-        messageAr: "تم استخدام هذا الرمز مسبقاً لنفس الموظف.",
+        messageAr: "تم استخدام هذا الرمز مسبقاً — لا يمكن استخدامه مرة أخرى.",
       };
     }
 
@@ -256,7 +257,7 @@ export class AttendanceService {
     const now = new Date();
     if (now > new Date(token.expiresAt)) {
       throw new BadRequestException(
-        "انتهت صلاحية رمز QR (30 ثانية) — يرجى مسح الرمز المحدّث.",
+        "انتهت صلاحية رمز QR — يرجى إصدار رمز جديد.",
       );
     }
     if (token.actionType !== expectedAction) {
@@ -301,6 +302,23 @@ export class AttendanceService {
         throw new ForbiddenException(
           `خارج النطاق الجغرافي للفرع (${distanceMeters}م > المسموح ${branch.radiusMeters}م).`,
         );
+      }
+    }
+
+    // Validate CHECK_OUT eligibility before consuming the single-use QR token
+    let checkoutLog: AttendanceLogDocument | null = null;
+    if (expectedAction === "CHECK_OUT") {
+      checkoutLog = await this.logModel.findOne({
+        employeeId: user.userId,
+        dateKey,
+      });
+      if (!checkoutLog || !checkoutLog.checkInAt) {
+        throw new BadRequestException(
+          "لا يمكن تسجيل الانصراف دون وجود عملية حضور صحيحة اليوم.",
+        );
+      }
+      if (checkoutLog.checkOutAt) {
+        throw new BadRequestException("تم تسجيل انصرافك اليوم مسبقاً.");
       }
     }
 
@@ -364,13 +382,20 @@ export class AttendanceService {
       const consumed = await this.qrTokenModel.findOneAndUpdate(
         {
           tokenId: dto.tokenId,
-          consumedByEmployeeIds: { $ne: user.userId },
+          channel: "kiosk",
+          status: "pending",
+          consumedByEmployeeIds: { $size: 0 },
         },
-        { $addToSet: { consumedByEmployeeIds: user.userId } },
+        {
+          $set: { status: "consumed" },
+          $addToSet: { consumedByEmployeeIds: user.userId },
+        },
         { new: true },
       );
       if (!consumed) {
-        throw new ConflictException("تم استهلاك هذا الرمز مسبقاً لنفس الموظف.");
+        throw new ConflictException(
+          "تم استخدام هذا الرمز مسبقاً — لا يمكن استخدامه مرة أخرى.",
+        );
       }
     }
 
@@ -480,29 +505,22 @@ export class AttendanceService {
     }
 
     // CHECK_OUT
-    const existing = await this.logModel.findOne({
-      employeeId: user.userId,
-      dateKey,
-    });
-    if (!existing || !existing.checkInAt) {
+    if (!checkoutLog) {
       throw new BadRequestException(
         "لا يمكن تسجيل الانصراف دون وجود عملية حضور صحيحة اليوم.",
       );
     }
-    if (existing.checkOutAt) {
-      throw new BadRequestException("تم تسجيل انصرافك اليوم مسبقاً.");
-    }
 
-    existing.checkOutAt = now;
-    existing.checkOutDistanceMeters = distanceMeters;
-    await existing.save();
+    checkoutLog.checkOutAt = now;
+    checkoutLog.checkOutDistanceMeters = distanceMeters;
+    await checkoutLog.save();
 
     return {
       ok: true,
       outcome: pendingReview ? "pending_hr_review" : "accepted_on_time",
       distanceMeters,
       messageAr: "تم تسجيل الانصراف بنجاح وفق توقيت الخادم.",
-      record: existing,
+      record: checkoutLog,
     };
   }
 

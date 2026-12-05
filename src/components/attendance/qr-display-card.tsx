@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Lock, QrCode, ShieldCheck } from "lucide-react";
-import { QR_ROTATION_SECONDS, type QrActionType, type QrTokenDisplay } from "@/domain/attendance-qr";
+import { type QrActionType, type QrTokenDisplay } from "@/domain/attendance-qr";
 import {
   buildQrPreviewMatrix,
   isActionWindowOpen,
@@ -41,7 +41,6 @@ export function QrDisplayCard({
   onRefreshServerToken?: () => void;
 }) {
   const [nonce, setNonce] = useState(1);
-  const [secondsLeft, setSecondsLeft] = useState<number>(QR_ROTATION_SECONDS);
   const branches = useBranchesStore();
   const departments = useDepartmentsStore();
   useEffect(() => {
@@ -108,24 +107,6 @@ export function QrDisplayCard({
     onTokenChange?.(token);
   }, [token, onTokenChange]);
 
-  useEffect(() => {
-    if (!windowCheck.open) return;
-    const timer = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          if (onRefreshServerToken) {
-            onRefreshServerToken();
-          } else {
-            setNonce((n) => n + 1);
-          }
-          return QR_ROTATION_SECONDS;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [windowCheck.open, onRefreshServerToken]);
-
   const matrix = useMemo(
     () => buildQrPreviewMatrix(token.tokenId),
     [token.tokenId],
@@ -160,7 +141,6 @@ export function QrDisplayCard({
               onChange={(e) => {
                 onBranchChange(e.target.value);
                 setNonce((n) => n + 1);
-                setSecondsLeft(QR_ROTATION_SECONDS);
               }}
               className="h-10 w-full rounded-xl border border-border-default bg-surface-elevated px-3 text-sm text-text-primary"
             >
@@ -182,7 +162,6 @@ export function QrDisplayCard({
               onChange={(e) => {
                 onDepartmentChange(e.target.value);
                 setNonce((n) => n + 1);
-                setSecondsLeft(QR_ROTATION_SECONDS);
               }}
               disabled={departments.length === 0}
               className="h-10 w-full rounded-xl border border-border-default bg-surface-elevated px-3 text-sm text-text-primary disabled:opacity-60"
@@ -253,7 +232,7 @@ export function QrDisplayCard({
               <span>رمز مشفّر مربوط بالقسم</span>
             </Badge>
             <span className="font-mono text-xs font-bold text-secondary">
-              يتجدد خلال {secondsLeft}ث
+              صالح للاستخدام مرة واحدة
             </span>
           </div>
 

@@ -128,7 +128,7 @@ export class AuthService {
     const browserVerifier = randomBytes(32).toString("hex");
     const browserVerifierHash = this.sha256(browserVerifier);
     const issuedAt = new Date();
-    const expiresAt = new Date(issuedAt.getTime() + 30_000);
+    const expiresAt = new Date(issuedAt.getTime() + 24 * 60 * 60 * 1000);
 
     await this.qrTokenModel.create({
       tokenId,
