@@ -1,10 +1,14 @@
 "use client";
 
-import { Suspense, type ReactNode, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, type ReactNode, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { ShieldAlert } from "lucide-react";
+import { ADMIN_NAV_SECTIONS } from "@/lib/navigation/admin-nav";
 import {
   AccessProvider,
   DEFAULT_SHELL_ACCESS_CONTEXT,
+  hasPermission,
 } from "@/lib/rbac/permission-checker";
 import type { AccessContext, PermissionKey } from "@/domain/rbac";
 import { CEO_FULL_ACCESS_CONTEXT, useCeoSession } from "@/services/ceo-session";
@@ -15,6 +19,7 @@ import { Topbar } from "./topbar";
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isCeoLoggedIn = useCeoSession();
   const [serverAccess, setServerAccess] = useState<AccessContext | null>(null);
@@ -35,6 +40,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         if (!active || !res?.user) return;
         const u = res.user;
         const isCeo = u.roleId === "ceo";
+        if (!isCeo && typeof window !== "undefined") {
+          window.localStorage.removeItem("hra_v2_ceo_session");
+        }
         setServerAccess({
           isAuthenticated: true,
           userId: u.userId ?? u.id ?? "u",
@@ -71,6 +79,35 @@ export function AdminShell({ children }: { children: ReactNode }) {
     serverAccess ??
     (isCeoLoggedIn ? CEO_FULL_ACCESS_CONTEXT : DEFAULT_SHELL_ACCESS_CONTEXT);
 
+  const { isAllowedForPath, fallbackHref } = useMemo(() => {
+    if (!accessValue.isAuthenticated) {
+      return { isAllowedForPath: true, fallbackHref: "/admin/overview" };
+    }
+    const allItems = ADMIN_NAV_SECTIONS.flatMap((s) => s.items);
+    const firstAllowed =
+      allItems.find(
+        (item) =>
+          !item.disabled &&
+          (!item.requiredPermission ||
+            hasPermission(accessValue, item.requiredPermission)),
+      )?.href ?? "/admin/people/attendance";
+
+    const matchedItem = allItems.find(
+      (item) =>
+        pathname === item.href || pathname.startsWith(`${item.href}/`),
+    );
+    if (!matchedItem || !matchedItem.requiredPermission) {
+      return { isAllowedForPath: true, fallbackHref: firstAllowed };
+    }
+    return {
+      isAllowedForPath: hasPermission(
+        accessValue,
+        matchedItem.requiredPermission,
+      ),
+      fallbackHref: firstAllowed,
+    };
+  }, [accessValue, pathname]);
+
   return (
     <AccessProvider value={accessValue}>
       <div className="flex min-h-screen w-full bg-canvas text-text-primary">
@@ -89,7 +126,28 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Suspense fallback={<div className="h-4" />}>
                 <Breadcrumbs />
               </Suspense>
-              {children}
+              {isAllowedForPath ? (
+                children
+              ) : (
+                <div className="rounded-2xl border border-border-default bg-surface p-8 text-center shadow-sm">
+                  <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-danger-soft text-danger">
+                    <ShieldAlert size={24} />
+                  </div>
+                  <h2 className="text-lg font-bold text-text-primary">
+                    غير مصرح لك بالوصول إلى هذه الصفحة
+                  </h2>
+                  <p className="mt-1 text-sm text-text-secondary">
+                    حسابك لا يملك الصلاحية المطلوبة لعرض هذا القسم. تواصل مع
+                    الإدارة إذا كنت بحاجة إلى تفعيلها.
+                  </p>
+                  <Link
+                    href={fallbackHref}
+                    className="mt-5 inline-flex items-center rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-text-on-accent"
+                  >
+                    العودة إلى صفحتك الرئيسية
+                  </Link>
+                </div>
+              )}
             </div>
           </main>
         </div>

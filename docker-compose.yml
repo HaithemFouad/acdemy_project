@@ -47,7 +47,7 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.haithem.tech/api/v1}
-        NEXT_PUBLIC_ATTENDANCE_APP_DOWNLOAD_URL: ${NEXT_PUBLIC_ATTENDANCE_APP_DOWNLOAD_URL:-https://humanraising.com/apps/hra-attendance.apk}
+        NEXT_PUBLIC_ATTENDANCE_APP_DOWNLOAD_URL: ${NEXT_PUBLIC_ATTENDANCE_APP_DOWNLOAD_URL:-https://haithem.tech/apps/hra-attendance.apk}
     container_name: hra-frontend
     restart: unless-stopped
     env_file:

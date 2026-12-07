@@ -3,7 +3,7 @@
 // Page content only. Sidebar + header live in the HR layout.
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRightLeft,
   BadgeCheck,
@@ -21,6 +21,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { hrApiFetch } from "@/services/hr-api";
 import {
   CURRENCIES,
   EVENT_TYPES,
@@ -112,6 +113,12 @@ export function TeachersHrView({
   const [contracts, setContracts] = useState(initialContracts);
   const [events, setEvents] = useState(initialEvents);
   const [subs, setSubs] = useState(initialSubs);
+
+  useEffect(() => {
+    setContracts(initialContracts);
+    setEvents(initialEvents);
+    setSubs(initialSubs);
+  }, [initialContracts, initialEvents, initialSubs]);
   const [q, setQ] = useState("");
   const [model, setModel] = useState<"" | SalaryModel>("");
   const [status, setStatus] = useState<"" | "active" | "inactive">("");
@@ -174,26 +181,61 @@ export function TeachersHrView({
       (!status || t.status === status),
   );
 
-  // TODO: Server Actions: set hr_approved_by on teacher_session_event / substitute_assignment (and approved_by on entitlements)
-  const approveEvent = (id: string) =>
-    setEvents((es) =>
-      es.map((e) => (e.id === id ? { ...e, approvedBy: "أنت" } : e)),
-    );
-  const approveSub = (id: string) =>
-    setSubs((ss) =>
-      ss.map((s) => (s.id === id ? { ...s, hrApprovedBy: "أنت" } : s)),
-    );
+  const approveEvent = async (id: string) => {
+    try {
+      const res = await hrApiFetch<{ approvedBy?: string }>(
+        `/teacher-affairs/events/${encodeURIComponent(id)}/approve`,
+        { method: "PATCH", body: JSON.stringify({}) },
+      );
+      setEvents((es) =>
+        es.map((e) =>
+          e.id === id ? { ...e, approvedBy: res.approvedBy ?? "أنت" } : e,
+        ),
+      );
+    } catch {
+      // Ignore transient error
+    }
+  };
 
-  // TODO: Server Action: close previous teacher_contract + insert the new version (created_by = HR user)
-  const saveContract = (c: Omit<Contract, "id" | "effectiveTo">) =>
-    setContracts((cs) => [
-      ...cs.map((x) =>
-        x.teacherId === c.teacherId && x.effectiveTo === null
-          ? { ...x, effectiveTo: dayBefore(c.effectiveFrom) }
-          : x,
-      ),
-      { ...c, id: crypto.randomUUID(), effectiveTo: null },
-    ]);
+  const approveSub = async (id: string) => {
+    try {
+      const res = await hrApiFetch<{ hrApprovedBy?: string }>(
+        `/teacher-affairs/substitutes/${encodeURIComponent(id)}/approve`,
+        { method: "PATCH", body: JSON.stringify({}) },
+      );
+      setSubs((ss) =>
+        ss.map((s) =>
+          s.id === id ? { ...s, hrApprovedBy: res.hrApprovedBy ?? "أنت" } : s,
+        ),
+      );
+    } catch {
+      // Ignore transient error
+    }
+  };
+
+  const saveContract = async (c: Omit<Contract, "id" | "effectiveTo">) => {
+    try {
+      const res = await hrApiFetch<{ contract: Contract }>(
+        "/teacher-affairs/contracts",
+        {
+          method: "POST",
+          body: JSON.stringify(c),
+        },
+      );
+      if (res.contract) {
+        setContracts((cs) => [
+          ...cs.map((x) =>
+            x.teacherId === c.teacherId && x.effectiveTo === null
+              ? { ...x, effectiveTo: dayBefore(c.effectiveFrom) }
+              : x,
+          ),
+          res.contract,
+        ]);
+      }
+    } catch {
+      // Ignore transient error
+    }
+  };
 
   const tabs: {
     key: Tab;

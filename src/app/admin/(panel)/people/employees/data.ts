@@ -49,6 +49,7 @@ export interface Employee {
   mobile: string;
   email: string;
   status: EmployeeStatus;
+  permissions?: string[];
 }
 
 export const TODAY = "2026-11-10";

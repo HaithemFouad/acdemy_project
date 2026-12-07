@@ -147,19 +147,23 @@ export function LiveAttendanceHistory() {
                 ({row.departmentId})
               </span>
             </div>
-            <div className="flex items-center gap-3 tabular-nums" dir="ltr">
+            <div className="flex flex-wrap items-center gap-3 tabular-nums" dir="ltr">
               <span>{row.dateKey}</span>
-              <span>
+              <span className="font-semibold text-hr-tertiary">
+                IN:{" "}
                 {row.checkInAt
                   ? new Date(row.checkInAt).toLocaleTimeString("ar-EG", {
+                      timeZone: "Africa/Cairo",
                       hour: "2-digit",
                       minute: "2-digit",
                     })
                   : "—"}
               </span>
-              <span>
+              <span className="font-semibold text-hr-secondary">
+                OUT:{" "}
                 {row.checkOutAt
                   ? new Date(row.checkOutAt).toLocaleTimeString("ar-EG", {
+                      timeZone: "Africa/Cairo",
                       hour: "2-digit",
                       minute: "2-digit",
                     })

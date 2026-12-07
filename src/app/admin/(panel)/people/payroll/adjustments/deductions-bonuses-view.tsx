@@ -3,7 +3,7 @@
 // Page content only. Sidebar + header live in the HR layout.
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Award,
   CalendarClock,
@@ -16,6 +16,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { hrApiFetch } from "@/services/hr-api";
 import {
   ACTION_TYPES,
   CURRENCIES,
@@ -58,19 +59,38 @@ export function DeductionsBonusesView({
   initialActions: HrAction[];
 }) {
   const [actions, setActions] = useState(initialActions);
-  const [periodId, setPeriodId] = useState(periods[0].id);
+  const [periodId, setPeriodId] = useState(periods[0]?.id ?? "");
   const [tab, setTab] = useState<"all" | ActionType>("all");
   const [q, setQ] = useState("");
   const [dept, setDept] = useState("");
   const [open, setOpen] = useState(false);
 
-  const period = periods.find((p) => p.id === periodId)!;
+  useEffect(() => {
+    setActions(initialActions);
+  }, [initialActions]);
+
+  const period = periods.find((p) => p.id === periodId) ?? periods[0];
   const currencies = [
     ...new Set(actions.map((a) => a.currency).filter(Boolean)),
   ] as string[];
   const [cur, setCur] = useState(currencies[0] ?? "EGP");
-  const person = (id: string) => people.find((p) => p.id === id)!;
+  const person = (id: string): Person =>
+    people.find((p) => p.id === id) ?? {
+      id,
+      name: "موظف",
+      code: "—",
+      title: "—",
+      department: "—",
+      kind: "employee",
+    };
   const departments = [...new Set(people.map((p) => p.department))];
+  if (!period) {
+    return (
+      <div className="p-8 text-body-md text-hr-on-surface-variant">
+        لا توجد فترات رواتب متاحة حالياً.
+      </div>
+    );
+  }
 
   // An action belongs to the payroll period containing its created_at.
   const inPeriod = actions.filter(
@@ -119,24 +139,36 @@ export function DeductionsBonusesView({
   );
   const editable = period.status === "draft";
 
-  // TODO: Server Action: insert hr_action (created_by = current HR user, created_at = now())
-  const add = (a: Omit<HrAction, "id" | "createdBy" | "createdAt">) => {
+  const add = async (a: Omit<HrAction, "id" | "createdBy" | "createdAt">) => {
+    const todayIso = new Date().toISOString().slice(0, 10);
     const d =
-      TODAY < period.start
+      todayIso < period.start
         ? period.start
-        : TODAY > period.end
+        : todayIso > period.end
           ? period.end
-          : TODAY;
-    setActions((as) => [
-      ...as,
-      {
-        ...a,
-        id: crypto.randomUUID(),
-        createdBy: "أنت",
-        createdAt: `${d}T12:00`,
-      },
-    ]);
-    setOpen(false);
+          : todayIso;
+    try {
+      const res = await hrApiFetch<{ action: HrAction }>(
+        "/payroll/adjustments",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            employeeId: a.userId,
+            type: a.type,
+            amount: a.amount,
+            currency: a.currency,
+            reason: a.reason,
+            effectiveDate: d,
+          }),
+        },
+      );
+      if (res.action) {
+        setActions((as) => [res.action, ...as]);
+      }
+      setOpen(false);
+    } catch {
+      // Keep modal open on error
+    }
   };
 
   return (

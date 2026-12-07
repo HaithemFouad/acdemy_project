@@ -1,10 +1,19 @@
 "use client";
 // app/admin/(panel)/hr/employees/[id]/employee-profile-shell.tsx
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { ArrowRight } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  hrApiFetch,
+  type ApiEmployeeProfileResponse,
+} from "@/services/hr-api";
 import { EmployeeProfileView } from "./employee-profile-view";
-import { buildEmployeeProfile, findEmployeeById } from "./profile-data";
+import {
+  mapApiProfileToViewData,
+  type EmployeeProfileData,
+} from "./profile-data";
 
 export function EmployeeProfileShell({
   initialModal = null,
@@ -18,18 +27,62 @@ export function EmployeeProfileShell({
     modalParam === "edit" || modalParam === "documents"
       ? modalParam
       : initialModal;
-  // During static shell prerendering with cacheComponents, useParams().id is a placeholder;
-  // fall back to the first employee ("e0" / Dalia Mostafa) unless the URL param is an unknown runtime ID.
-  const employee =
-    findEmployeeById(id ?? "e0") ??
-    (id && id.startsWith("%%") ? findEmployeeById("e0") : undefined);
 
-  if (!employee) {
+  const [profile, setProfile] = useState<EmployeeProfileData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!id || id.startsWith("%%")) {
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setErrorMsg(null);
+
+    hrApiFetch<ApiEmployeeProfileResponse>(
+      `/employees/${encodeURIComponent(id)}`,
+    )
+      .then((res) => {
+        if (!active) return;
+        setProfile(mapApiProfileToViewData(res));
+      })
+      .catch((err) => {
+        if (!active) return;
+        setProfile(null);
+        setErrorMsg(
+          err instanceof Error ? err.message : "تعذر تحميل ملف الموظف.",
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <Skeleton className="h-8 w-64 rounded-xl" />
+        <Skeleton className="h-32 w-full rounded-2xl" />
+        <div className="grid grid-cols-12 gap-6">
+          <Skeleton className="col-span-12 h-64 rounded-2xl lg:col-span-8" />
+          <Skeleton className="col-span-12 h-64 rounded-2xl lg:col-span-4" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!profile) {
     return (
       <div className="rounded-2xl bg-hr-surface-container-lowest p-10 text-center shadow-[0_4px_20px_-2px_rgba(109,58,240,0.05)]">
         <h1 className="text-headline-md font-bold text-hr-on-surface">الموظف غير موجود</h1>
         <p className="mt-2 text-body-md text-hr-on-surface-variant">
-          لم نتمكن من العثور على موظف بالمعرّف المطلوب ({id}).
+          {errorMsg || `لم نتمكن من العثور على موظف بالمعرّف المطلوب (${id}).`}
         </p>
         <Link
           href="/admin/people/employees"
@@ -42,6 +95,5 @@ export function EmployeeProfileShell({
     );
   }
 
-  const profile = buildEmployeeProfile(employee);
   return <EmployeeProfileView initialProfile={profile} initialModal={resolvedModal} />;
 }

@@ -1,6 +1,6 @@
 // app/admin/(panel)/hr/tasks-daily-reports/page.tsx
-import { TasksDailyReportsView } from "./tasks-daily-reports-view";
+import { TasksReportsClientShell } from "./tasks-reports-client-shell";
 
 export default function TasksDailyReportsPage() {
-  return <TasksDailyReportsView />;
+  return <TasksReportsClientShell />;
 }

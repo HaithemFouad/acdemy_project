@@ -1,12 +1,26 @@
 import {
+  IsArray,
   IsBoolean,
   IsEmail,
   IsEnum,
   IsIn,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
+  Min,
 } from "class-validator";
+
+const VALID_ROLES = [
+  "hr",
+  "technical",
+  "accountant",
+  "cs",
+  "assist",
+  "team_lead",
+  "admin",
+  "ceo",
+] as const;
 
 export class CreateEmployeeDto {
   @IsString()
@@ -15,6 +29,18 @@ export class CreateEmployeeDto {
 
   @IsEmail({}, { message: "البريد الإلكتروني غير صحيح." })
   email: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  jobTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  team?: string | null;
 
   @IsString()
   @IsNotEmpty()
@@ -25,10 +51,7 @@ export class CreateEmployeeDto {
   departmentId: string;
 
   @IsString()
-  @IsIn(
-    ["hr", "technical", "accountant", "cs", "assist", "team_lead", "admin", "ceo"],
-    { message: "الدور الوظيفي غير صالح." },
-  )
+  @IsIn(VALID_ROLES, { message: "الدور الوظيفي غير صالح." })
   roleId: string;
 
   @IsEnum(["office", "remote"])
@@ -41,4 +64,69 @@ export class CreateEmployeeDto {
   @IsOptional()
   @IsBoolean()
   sendOnboardingEmail?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  permissions?: string[];
+}
+
+export class UpdateEmployeeDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: "الاسم الكامل لا يمكن أن يكون فارغاً." })
+  fullName?: string;
+
+  @IsOptional()
+  @IsEmail({}, { message: "البريد الإلكتروني غير صحيح." })
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  jobTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  team?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  branchId?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  departmentId?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(VALID_ROLES, { message: "الدور الوظيفي غير صالح." })
+  roleId?: string;
+
+  @IsOptional()
+  @IsEnum(["office", "remote"])
+  workMode?: "office" | "remote";
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  attendanceRequired?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  baseSalary?: number;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  permissions?: string[];
 }

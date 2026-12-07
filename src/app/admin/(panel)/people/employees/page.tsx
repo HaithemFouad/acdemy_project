@@ -34,17 +34,20 @@ export default function EmployeesPage() {
             id: e.id,
             code: e.code,
             name: e.fullName,
-            jobTitle: e.roleId === "ceo" ? "المدير التنفيذي" : e.departmentName,
+            jobTitle:
+              e.jobTitle ||
+              (e.roleId === "ceo" ? "المدير التنفيذي" : e.departmentName),
             department: e.departmentName,
-            team: null,
+            team: e.team ?? null,
             roles: [role],
             workMode: e.workMode,
             workStart: e.workStart,
             workEnd: e.workEnd,
-            hiredAt: "",
-            mobile: "",
+            hiredAt: e.hiredAt ? e.hiredAt.slice(0, 10) : "",
+            mobile: e.phone ?? "",
             email: e.email,
             status: e.status,
+            permissions: e.permissions ?? [],
           };
         });
         setEmployees(mapped);

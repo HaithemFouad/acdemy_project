@@ -3,7 +3,7 @@
 // HR Monthly Employee Performance Evaluation & Retention/Removal Decision Engine.
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertOctagon,
   AlertTriangle,
@@ -26,7 +26,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   TrendingDown,
   TrendingUp,
   UserCheck,
@@ -35,6 +34,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { hrApiFetch } from "@/services/hr-api";
 import {
   DEFAULT_WEIGHTS,
   DEPARTMENT_EVAL_SUMMARIES,
@@ -97,17 +97,32 @@ function scoreBarClass(score: number): string {
   return "bg-hr-error";
 }
 
-export function EmployeeEvaluationsView() {
+export function EmployeeEvaluationsView({
+  initialEvaluations,
+  initialCycles,
+}: {
+  initialEvaluations?: EmployeeEvaluationRecord[];
+  initialCycles?: readonly { id: string; label: string; status: string }[];
+} = {}) {
+  const cyclesList =
+    initialCycles && initialCycles.length > 0 ? initialCycles : EVALUATION_CYCLES;
   const [selectedCycle, setSelectedCycle] = useState<string>(
-    EVALUATION_CYCLES[0].id,
+    cyclesList[0]?.id ?? EVALUATION_CYCLES[0].id,
   );
   const [mainTab, setMainTab] = useState<MainEvalTab>("matrix");
   const [spotlightFilter, setSpotlightFilter] =
     useState<SpotlightFilter>("all");
 
   // Evaluation records state + customizable weights
-  const [baseRecords, setBaseRecords] =
-    useState<EmployeeEvaluationRecord[]>(EMPLOYEE_EVALUATIONS);
+  const [baseRecords, setBaseRecords] = useState<EmployeeEvaluationRecord[]>(
+    initialEvaluations ?? EMPLOYEE_EVALUATIONS,
+  );
+
+  useEffect(() => {
+    if (initialEvaluations) {
+      setBaseRecords(initialEvaluations);
+    }
+  }, [initialEvaluations]);
   const [weights, setWeights] = useState<EvaluationWeights>(DEFAULT_WEIGHTS);
   const [weightsModalOpen, setWeightsModalOpen] = useState(false);
   const [draftWeights, setDraftWeights] =
@@ -277,7 +292,7 @@ export function EmployeeEvaluationsView() {
     }
   };
 
-  const handleConfirmDecision = () => {
+  const handleConfirmDecision = async () => {
     if (!activeDecisionTarget) return;
 
     const newStatus: DecisionStatus =
@@ -295,6 +310,22 @@ export function EmployeeEvaluationsView() {
         : decisionChoice === "probation_pip"
           ? "probation_pip"
           : "terminate_remove";
+
+    try {
+      await hrApiFetch(
+        `/performance/evaluations/${encodeURIComponent(activeDecisionTarget.id)}/decide`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            decisionStatus: newStatus,
+            recommendation: newRecCategory,
+          }),
+        },
+      );
+    } catch {
+      triggerToast("تعذر حفظ القرار في قاعدة البيانات.");
+      return;
+    }
 
     setBaseRecords((prev) =>
       prev.map((item) =>
@@ -325,7 +356,17 @@ export function EmployeeEvaluationsView() {
     setActiveDecisionTarget(null);
   };
 
-  const handleBatchApproveAllRecommendations = () => {
+  const handleBatchApproveAllRecommendations = async () => {
+    try {
+      await hrApiFetch("/performance/evaluations/batch-approve", {
+        method: "POST",
+        body: JSON.stringify({ cycleKey: selectedCycle }),
+      });
+    } catch {
+      triggerToast("تعذر اعتماد التوصيات جماعياً.");
+      return;
+    }
+
     setBaseRecords((prev) =>
       prev.map((item) => {
         if (item.decisionStatus !== "pending") return item;
@@ -426,8 +467,8 @@ export function EmployeeEvaluationsView() {
               تقييم الموظفين وتوصيات الاستبقاء والاستبعاد
             </h1>
             <span className="inline-flex items-center gap-1 rounded-full bg-hr-primary-fixed px-3 py-0.5 text-label-sm font-bold text-hr-on-primary-fixed">
-              <Sparkles size={14} />
-              محرك تحليل الأداء الذكي
+              <BarChart3 size={14} />
+              محرك تحليل الأداء
             </span>
           </div>
           <p className="mt-1 text-body-md text-hr-on-surface-variant">
@@ -684,12 +725,12 @@ export function EmployeeEvaluationsView() {
         <div className="mb-4 flex flex-col items-start justify-between gap-3 border-b border-hr-surface-container pb-4 lg:flex-row lg:items-center">
           <div className="flex items-center gap-2.5">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-hr-primary-fixed text-hr-primary">
-              <Sparkles size={24} />
+              <ClipboardCheck size={24} />
             </div>
             <div>
               <h2 className="flex flex-wrap items-center gap-2 text-headline-sm font-bold text-hr-on-surface">
                 <span>
-                  ملخص التوصيات الذكية لقرارات الموارد البشرية (نوفمبر 2026)
+                  ملخص التوصيات الشهرية لقرارات الموارد البشرية
                 </span>
                 <span className="rounded-full bg-hr-error px-2.5 py-0.5 text-label-sm font-bold text-hr-on-error">
                   {kpiStats.removeCount} توصية استبعاد • {kpiStats.pipCount} تحت

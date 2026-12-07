@@ -3,7 +3,7 @@
 // HR Tasks & Daily Reports Management (إدارة المهام والتقارير اليومية) matching the reference HTML & visual screenshot.
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   AlertOctagon,
@@ -37,15 +37,13 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
+import { hrApiFetch } from "@/services/hr-api";
 import {
-  ASSIGNABLE_STAFF,
-  COMPLIANCE_ROWS,
-  DAILY_REPORTS,
   DEPARTMENT_TEAMS,
-  OVERDUE_ALERT_TASKS,
-  STAFF_TASKS,
+  type AssignableStaffMember,
   type AvatarTone,
   type BranchKey,
+  type ComplianceRow,
   type DailyReportRow,
   type DeptFilterKey,
   type OverdueAlertTask,
@@ -66,9 +64,74 @@ const AVATAR_TONE_CLASS: Record<AvatarTone, string> = {
   error: "bg-hr-error-container text-hr-on-error-container",
 };
 
-export function TasksDailyReportsView() {
+export function TasksDailyReportsView({
+  initialTasks,
+  initialReports,
+  initialStaff,
+  initialCompliance,
+  initialOverdue,
+}: {
+  initialTasks?: StaffTaskRow[];
+  initialReports?: DailyReportRow[];
+  initialStaff?: AssignableStaffMember[];
+  initialCompliance?: ComplianceRow[];
+  initialOverdue?: OverdueAlertTask[];
+} = {}) {
   const [mainTab, setMainTab] = useState<MainTab>("reports");
-  const [staffTasks, setStaffTasks] = useState<StaffTaskRow[]>(STAFF_TASKS);
+  const [staffTasks, setStaffTasks] = useState<StaffTaskRow[]>(
+    initialTasks ?? [],
+  );
+  const assignableStaff = initialStaff ?? [];
+  const dailyReportsList = initialReports ?? [];
+  const complianceList = initialCompliance ?? [];
+  const overdueList = initialOverdue ?? [];
+
+  const todayIso = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(
+        new Date(),
+      ),
+    [],
+  );
+  const todayArabic = useMemo(
+    () =>
+      new Intl.DateTimeFormat("ar-EG", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Africa/Cairo",
+      }).format(new Date()),
+    [],
+  );
+
+  const totalTasksCount = staffTasks.length;
+  const newTasksCount = staffTasks.filter((t) => t.status === "new").length;
+  const inProgressTasksCount = staffTasks.filter(
+    (t) => t.status === "in_progress",
+  ).length;
+  const completedTasksCount = staffTasks.filter(
+    (t) => t.status === "completed",
+  ).length;
+  const overdueTasksCount = staffTasks.filter(
+    (t) => t.status === "overdue",
+  ).length;
+  const completionRate =
+    totalTasksCount > 0
+      ? Math.round((completedTasksCount / totalTasksCount) * 100)
+      : 0;
+  const reportsReceivedCount = dailyReportsList.filter(
+    (r) => r.status === "received" || r.status === "review",
+  ).length;
+  const reportsTargetCount = assignableStaff.length;
+  const reportsRate =
+    reportsTargetCount > 0
+      ? Math.round((reportsReceivedCount / reportsTargetCount) * 100)
+      : 0;
+
+  useEffect(() => {
+    if (initialTasks) setStaffTasks(initialTasks);
+  }, [initialTasks]);
 
   // Reports section filters
   const [reportSearch, setReportSearch] = useState("");
@@ -90,7 +153,11 @@ export function TasksDailyReportsView() {
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskDesc, setNewTaskDesc] = useState("");
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>("high");
-  const [newTaskDueDate, setNewTaskDueDate] = useState("2026-11-12");
+  const [newTaskDueDate, setNewTaskDueDate] = useState(() =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(
+      new Date(),
+    ),
+  );
   const [newTaskDueTime, setNewTaskDueTime] = useState("16:00");
 
   // Modal 2: View Daily Report (`modal-view-report`)
@@ -124,7 +191,11 @@ export function TasksDailyReportsView() {
   const [compDesc, setCompDesc] = useState(
     "تسليم ملفات الـ PDF الجاهزة للطباعة الرقمية بحجم A5 متضمنة الجداول التدريبية والباركود التفاعلي لشهادات الحضور بدقة 300DPI، مع الالتزام بالهوية البصرية الرسمية لهيومان ريزينج.",
   );
-  const [compDate, setCompDate] = useState("2026-11-12");
+  const [compDate, setCompDate] = useState(() =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(
+      new Date(),
+    ),
+  );
   const [compTime, setCompTime] = useState("14:00");
   const [violationType, setViolationType] = useState(
     "تأخير تسليم مخرجات تشغيلية هامة (تنبيه كتابي أول)",
@@ -167,25 +238,25 @@ export function TasksDailyReportsView() {
 
   // Filtered staff in New Task Modal based on selected Department & Team
   const assignableStaffForDeptAndTeam = useMemo(() => {
-    return ASSIGNABLE_STAFF.filter((member) => {
+    return assignableStaff.filter((member) => {
       if (member.deptKey !== assignDept) return false;
       if (assignTeam !== "جميع الفرق" && member.teamLabel !== assignTeam) {
         return false;
       }
       return true;
     });
-  }, [assignDept, assignTeam]);
+  }, [assignableStaff, assignDept, assignTeam]);
 
   const handleDeptChangeInModal = (newDept: DeptFilterKey) => {
     setAssignDept(newDept);
     setAssignTeam("جميع الفرق");
-    const firstInDept = ASSIGNABLE_STAFF.find((m) => m.deptKey === newDept);
+    const firstInDept = assignableStaff.find((m) => m.deptKey === newDept);
     setSelectedStaffIds(firstInDept ? [firstInDept.id] : []);
   };
 
   const handleTeamChangeInModal = (newTeam: string) => {
     setAssignTeam(newTeam);
-    const matching = ASSIGNABLE_STAFF.filter(
+    const matching = assignableStaff.filter(
       (m) =>
         m.deptKey === assignDept &&
         (newTeam === "جميع الفرق" || m.teamLabel === newTeam),
@@ -211,8 +282,8 @@ export function TasksDailyReportsView() {
     }
   };
 
-  const handleCreateNewTaskSubmit = () => {
-    const selectedMembers = ASSIGNABLE_STAFF.filter((m) =>
+  const handleCreateNewTaskSubmit = async () => {
+    const selectedMembers = assignableStaff.filter((m) =>
       selectedStaffIds.includes(m.id),
     );
     if (selectedMembers.length === 0) {
@@ -226,38 +297,41 @@ export function TasksDailyReportsView() {
       newTaskDesc.trim() ||
       "إنجاز المخرجات المحددة وفق معايير الجودة المعتمدة ورفع التقرير النهائي عبر البوابة قبل الموعد المحدد.";
 
-    const createdRows: StaffTaskRow[] = selectedMembers.map((member, idx) => ({
-      code: `TSK-2026-${String(staffTasks.length + 65 + idx).padStart(3, "0")}`,
-      title: titleToUse,
-      employeeName: member.name,
-      employeeFullWithCode: `${member.name} (${member.code})`,
-      employeeInitials: member.initials,
-      avatarTone: member.avatarTone,
-      deptAndBranch: `${DEPARTMENT_TEAMS[member.deptKey].label} - ${member.branchLabel}`,
-      departmentFull: `${DEPARTMENT_TEAMS[member.deptKey].label} (${member.teamLabel})`,
-      sentDate: "10 نوفمبر 2026",
-      dueDateLabel: `${newTaskDueDate} (${newTaskDueTime})`,
-      dueDateShort: newTaskDueDate,
-      dueTone: newTaskPriority === "urgent" ? "error" : "normal",
-      status: "new",
-      statusBadgeLabel: "مهمة جديدة",
-      drawerStatusLabel: "جديدة - بانتظار البدء",
-      description: descToUse,
-    }));
-
-    setStaffTasks((prev) => [...createdRows, ...prev]);
-    setNewTaskModalOpen(false);
-    setNewTaskTitle("");
-    setNewTaskDesc("");
-    triggerToast(
-      `تم إرسال وتكليف المهمة الجديدة بنجاح إلى ${selectedMembers.length} موظف/ـة وإشعارهم عبر النظام`,
-    );
+    try {
+      const res = await hrApiFetch<{ items: StaffTaskRow[] }>(
+        "/tasks-reports/tasks",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            employeeIds: selectedMembers.map((m) => m.id),
+            title: titleToUse,
+            description: descToUse,
+            priority: newTaskPriority,
+            dueDate: newTaskDueDate,
+            dueTime: newTaskDueTime,
+          }),
+        },
+      );
+      if (Array.isArray(res.items)) {
+        setStaffTasks((prev) => [...res.items, ...prev]);
+      }
+      setNewTaskModalOpen(false);
+      setNewTaskTitle("");
+      setNewTaskDesc("");
+      triggerToast(
+        `تم إرسال وتكليف المهمة الجديدة بنجاح إلى ${selectedMembers.length} موظف/ـة وإشعارهم عبر النظام`,
+      );
+    } catch (err) {
+      triggerToast(
+        err instanceof Error ? err.message : "تعذر إرسال المهمة الجديدة.",
+      );
+    }
   };
 
   // Filtered Daily Reports
   const filteredReports = useMemo(() => {
     const q = reportSearch.trim().toLowerCase();
-    return DAILY_REPORTS.filter((r) => {
+    return dailyReportsList.filter((r) => {
       if (reportDept && r.departmentKey !== reportDept) return false;
       if (reportBranch && r.branchKey !== reportBranch) return false;
       if (reportStatus && r.status !== reportStatus) return false;
@@ -334,10 +408,10 @@ export function TasksDailyReportsView() {
     taskTitle: string,
     delayPeriod: string,
   ) => {
-    const matchedCard = OVERDUE_ALERT_TASKS.find(
+    const matchedCard = overdueList.find(
       (c) => c.code === taskCode || c.employeeName === employeeName,
     );
-    const matchedStaff = ASSIGNABLE_STAFF.find((s) => s.name === employeeName);
+    const matchedStaff = assignableStaff.find((s) => s.name === employeeName);
 
     setOverdueChoice("compensatory");
     setCompTitle(
@@ -462,14 +536,14 @@ export function TasksDailyReportsView() {
             </div>
           </div>
           <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-display-xl text-hr-on-surface">148</span>
+            <span className="text-display-xl text-hr-on-surface">{totalTasksCount}</span>
             <span className="inline-flex items-center gap-1 text-label-sm font-semibold text-hr-tertiary">
               <ArrowUp size={14} />
-              +12 هذا الأسبوع
+              إجمالي المسند
             </span>
           </div>
           <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-hr-surface-container-low">
-            <div className="h-full rounded-full bg-hr-primary" style={{ width: "78%" }} />
+            <div className="h-full rounded-full bg-hr-primary" style={{ width: totalTasksCount > 0 ? "100%" : "0%" }} />
           </div>
         </div>
 
@@ -483,7 +557,7 @@ export function TasksDailyReportsView() {
             </div>
           </div>
           <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-display-xl text-hr-on-surface">28</span>
+            <span className="text-display-xl text-hr-on-surface">{newTasksCount}</span>
             <span className="text-label-sm font-medium text-hr-secondary">
               بانتظار البدء
             </span>
@@ -491,7 +565,7 @@ export function TasksDailyReportsView() {
           <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-hr-surface-container-low">
             <div
               className="h-full rounded-full bg-hr-secondary-container"
-              style={{ width: "32%" }}
+              style={{ width: `${totalTasksCount > 0 ? Math.round((newTasksCount / totalTasksCount) * 100) : 0}%` }}
             />
           </div>
         </div>
@@ -506,15 +580,15 @@ export function TasksDailyReportsView() {
             </div>
           </div>
           <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-display-xl text-hr-on-surface">64</span>
+            <span className="text-display-xl text-hr-on-surface">{inProgressTasksCount}</span>
             <span className="text-label-sm text-hr-on-surface-variant">
-              موزعة بقسمين
+              جاري العمل
             </span>
           </div>
           <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-hr-surface-container-low">
             <div
               className="h-full rounded-full bg-hr-primary-container"
-              style={{ width: "55%" }}
+              style={{ width: `${totalTasksCount > 0 ? Math.round((inProgressTasksCount / totalTasksCount) * 100) : 0}%` }}
             />
           </div>
         </div>
@@ -529,15 +603,15 @@ export function TasksDailyReportsView() {
             </div>
           </div>
           <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-display-xl text-hr-on-surface">42</span>
+            <span className="text-display-xl text-hr-on-surface">{completedTasksCount}</span>
             <span className="rounded bg-hr-tertiary-fixed/40 px-1.5 py-0.5 text-label-sm font-bold text-hr-tertiary">
-              88% إنجاز
+              {completionRate}% إنجاز
             </span>
           </div>
           <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-hr-surface-container-low">
             <div
               className="h-full rounded-full bg-hr-tertiary"
-              style={{ width: "88%" }}
+              style={{ width: `${completionRate}%` }}
             />
           </div>
         </div>
@@ -552,13 +626,13 @@ export function TasksDailyReportsView() {
             </div>
           </div>
           <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-display-xl font-bold text-hr-error">14</span>
+            <span className="text-display-xl font-bold text-hr-error">{overdueTasksCount}</span>
             <span className="rounded bg-hr-error-container/50 px-1.5 py-0.5 text-label-sm font-bold text-hr-error">
-              تدخل عاجل
+              {overdueTasksCount > 0 ? "تدخل عاجل" : "لا يوجد تأخير"}
             </span>
           </div>
           <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-hr-error-container">
-            <div className="h-full rounded-full bg-hr-error" style={{ width: "45%" }} />
+            <div className="h-full rounded-full bg-hr-error" style={{ width: `${totalTasksCount > 0 ? Math.round((overdueTasksCount / totalTasksCount) * 100) : 0}%` }} />
           </div>
         </div>
 
@@ -575,23 +649,24 @@ export function TasksDailyReportsView() {
           </div>
           <div className="mt-1 flex items-baseline justify-between">
             <span className="text-display-xl text-hr-on-surface">
-              56
+              {reportsReceivedCount}
               <span className="text-body-md font-normal text-hr-on-surface-variant">
-                /64
+                /{reportsTargetCount}
               </span>
             </span>
-            <span className="text-label-sm font-bold text-hr-primary">87.5%</span>
+            <span className="text-label-sm font-bold text-hr-primary">{reportsRate}%</span>
           </div>
           <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-hr-surface-container-low">
             <div
               className="h-full rounded-full bg-hr-secondary"
-              style={{ width: "87.5%" }}
+              style={{ width: `${reportsRate}%` }}
             />
           </div>
         </div>
       </section>
 
       {/* High Attention Container: Overdue Tasks Requiring Action */}
+      {overdueList.length > 0 && (
       <section className="mb-8 rounded-xl bg-hr-surface-container-lowest p-6 shadow-sm">
         <div className="mb-4 flex flex-col items-start justify-between gap-2 pb-4 lg:flex-row lg:items-center">
           <div className="flex items-center gap-2">
@@ -602,7 +677,7 @@ export function TasksDailyReportsView() {
               <h2 className="flex flex-wrap items-center gap-2 text-headline-sm font-bold text-hr-on-surface">
                 <span>المهام التي لم يتم تسليمها (تجاوزت الموعد النهائي)</span>
                 <span className="rounded-full bg-hr-error px-2 py-0.5 text-label-sm text-hr-on-error">
-                  3 تتطلب قرارك
+                  {overdueList.length} تتطلب قرارك
                 </span>
               </h2>
               <p className="text-body-sm text-hr-on-surface-variant">
@@ -619,7 +694,7 @@ export function TasksDailyReportsView() {
 
         {/* Overdue Tasks Cards Mosaic */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {OVERDUE_ALERT_TASKS.map((card: OverdueAlertTask) => (
+          {overdueList.map((card: OverdueAlertTask) => (
             <div
               key={card.code}
               className="flex flex-col justify-between rounded-xl bg-hr-surface-container-low p-4 transition-all hover:bg-hr-surface-container"
@@ -679,6 +754,7 @@ export function TasksDailyReportsView() {
           ))}
         </div>
       </section>
+      )}
 
       {/* Interactive Section Tabs Navigation */}
       <div className="mb-6 flex items-center justify-between overflow-x-auto rounded-xl bg-hr-surface-container-lowest p-1.5 shadow-sm">
@@ -703,7 +779,7 @@ export function TasksDailyReportsView() {
                   : "bg-hr-surface-container text-hr-on-surface-variant"
               }`}
             >
-              56
+              {dailyReportsList.length}
             </span>
           </button>
 
@@ -727,7 +803,7 @@ export function TasksDailyReportsView() {
                   : "bg-hr-surface-container text-hr-on-surface-variant"
               }`}
             >
-              148
+              {totalTasksCount}
             </span>
           </button>
 
@@ -750,7 +826,7 @@ export function TasksDailyReportsView() {
         {/* Quick Date Scope Indicator */}
         <div className="hidden items-center gap-2 rounded-lg bg-hr-surface-container-low px-3 py-1.5 text-label-md text-hr-on-surface xl:flex">
           <Calendar size={18} className="text-hr-primary" />
-          <span>دورة العمل الحالية: الأحد، 10 نوفمبر 2026</span>
+          <span>دورة العمل الحالية: {todayArabic}</span>
         </div>
       </div>
 
@@ -1053,11 +1129,11 @@ export function TasksDailyReportsView() {
             <div className="flex items-center gap-2 overflow-x-auto border-b border-hr-surface-container pb-2">
               {(
                 [
-                  { key: "all", label: "الكل (148)", isError: false },
-                  { key: "new", label: "جديدة (28)", isError: false },
-                  { key: "in_progress", label: "قيد التنفيذ (64)", isError: false },
-                  { key: "completed", label: "تم التسليم (42)", isError: false },
-                  { key: "overdue", label: "متأخرة (14)", isError: true },
+                  { key: "all", label: `الكل (${totalTasksCount})`, isError: false },
+                  { key: "new", label: `جديدة (${newTasksCount})`, isError: false },
+                  { key: "in_progress", label: `قيد التنفيذ (${inProgressTasksCount})`, isError: false },
+                  { key: "completed", label: `تم التسليم (${completedTasksCount})`, isError: false },
+                  { key: "overdue", label: `متأخرة (${overdueTasksCount})`, isError: true },
                 ] as const
               ).map((tab) => {
                 const active = taskStatusTab === tab.key;
@@ -1107,14 +1183,17 @@ export function TasksDailyReportsView() {
                   <option value="tech">التطوير والحلول</option>
                 </select>
                 <select
-                  aria-label="مسؤول التكليف"
+                  aria-label="الموظف المكلف"
                   value={taskAssigneeFilter}
                   onChange={(e) => setTaskAssigneeFilter(e.target.value)}
                   className="h-10 rounded-xl bg-hr-surface-container-low px-3 text-label-sm text-hr-on-surface"
                 >
-                  <option value="all">مسؤول التكليف (HR)</option>
-                  <option value="sara">سارة محمود (أنت)</option>
-                  <option value="faisal">فيصل الحربي</option>
+                  <option value="all">جميع الموظفين</option>
+                  {assignableStaff.map((s) => (
+                    <option key={s.id} value={s.name}>
+                      {s.name}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -1323,7 +1402,7 @@ export function TasksDailyReportsView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hr-surface-container text-body-md">
-                  {COMPLIANCE_ROWS.map((row) => (
+                  {complianceList.map((row) => (
                     <tr
                       key={row.employeeCode}
                       className="transition-colors hover:bg-hr-surface-container-low/60"

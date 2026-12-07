@@ -1,7 +1,7 @@
 ﻿"use client";
 // app/admin/people/dashboard/payroll/payroll-view.tsx
 // Page content only. Sidebar + header live in the HR layout.
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   ChevronDown,
   CircleAlert,
@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { hrApiFetch } from "@/services/hr-api";
 import {
   LINE_TYPES,
   PERIOD_STATUS,
@@ -51,16 +52,30 @@ export function PayrollView({
   snapshots: Snapshot[];
 }) {
   const [periods, setPeriods] = useState(initialPeriods);
-  const [periodId, setPeriodId] = useState(periods[0].id);
+  const [periodId, setPeriodId] = useState(periods[0]?.id ?? "");
   const currencies = [...new Set(snapshots.map((s) => s.currency))];
-  const [cur, setCur] = useState(currencies[0]);
+  const [cur, setCur] = useState(currencies[0] ?? "EGP");
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("all");
   const [q, setQ] = useState("");
   const [dept, setDept] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
 
-  const period = periods.find((p) => p.id === periodId)!;
+  useEffect(() => {
+    setPeriods(initialPeriods);
+    if (initialPeriods[0]?.id && !periodId) {
+      setPeriodId(initialPeriods[0].id);
+    }
+  }, [initialPeriods, periodId]);
+
+  const period = periods.find((p) => p.id === periodId) ?? periods[0];
+  if (!period) {
+    return (
+      <div className="p-8 text-body-md text-hr-on-surface-variant">
+        لا توجد فترات رواتب متاحة حالياً.
+      </div>
+    );
+  }
   const inPeriod = snapshots
     .filter((s) => s.periodId === periodId && s.currency === cur)
     .map((s) => ({ s, t: totals(s.lines) }));
@@ -89,16 +104,21 @@ export function PayrollView({
   const negative = inPeriod.filter(({ t }) => t.net <= 0);
   const draft = period.status === "draft";
 
-  // TODO: Server Action: set payroll_period.status = 'approved', approved_by, approved_at, and freeze payroll_snapshot rows
-  const approve = () => {
-    setPeriods((ps) =>
-      ps.map((p) =>
-        p.id === periodId
-          ? { ...p, status: "approved", approvedBy: "أنت", approvedAt: TODAY }
-          : p,
-      ),
-    );
-    setConfirm(false);
+  const approve = async () => {
+    try {
+      const res = await hrApiFetch<{ period: Period }>(
+        `/payroll/periods/${encodeURIComponent(period.id)}/approve`,
+        { method: "PATCH", body: JSON.stringify({}) },
+      );
+      if (res.period) {
+        setPeriods((ps) =>
+          ps.map((p) => (p.id === period.id ? res.period : p)),
+        );
+      }
+      setConfirm(false);
+    } catch {
+      setConfirm(false);
+    }
   };
 
   return (

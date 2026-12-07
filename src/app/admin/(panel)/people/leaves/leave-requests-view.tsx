@@ -3,7 +3,7 @@
 // Page content only. Sidebar + header live in the HR layout (not here).
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BadgeCheck,
   CalendarDays,
@@ -14,6 +14,7 @@ import {
   Eye,
   FilterX,
   Plane,
+  Plus,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -21,11 +22,11 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { hrApiFetch, type ApiEmployee } from "@/services/hr-api";
 import {
   HEADCOUNT,
   LEAVE_TYPES,
   STATUSES,
-  TODAY,
   type LeaveRequest,
   type LeaveType,
   type RequestStatus,
@@ -68,6 +69,36 @@ export function LeaveRequestsView({
   const [type, setType] = useState<"" | LeaveType>("");
   const [dept, setDept] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [employees, setEmployees] = useState<ApiEmployee[]>([]);
+  const [newReq, setNewReq] = useState({
+    employeeId: "",
+    leaveType: "annual" as LeaveType,
+    startDate: new Date().toISOString().slice(0, 10),
+    endDate: new Date().toISOString().slice(0, 10),
+    reason: "",
+  });
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  useEffect(() => {
+    setRows(initialRows);
+  }, [initialRows]);
+
+  useEffect(() => {
+    if (!createOpen || employees.length > 0) return;
+    hrApiFetch<{ items: ApiEmployee[] }>("/employees")
+      .then((res) => {
+        const list = (res.items ?? []).filter((e) => e.roleId !== "ceo");
+        setEmployees(list);
+        if (list[0]) {
+          setNewReq((prev) => ({ ...prev, employeeId: prev.employeeId || list[0].id }));
+        }
+      })
+      .catch(() => {});
+  }, [createOpen, employees.length]);
 
   const departments = useMemo(
     () => [...new Set(rows.map((r) => r.person.department))],
@@ -86,25 +117,64 @@ export function LeaveRequestsView({
         r.person.code.toLowerCase().includes(q.toLowerCase())),
   );
 
-  // TODO: call a server action (sets decided_by / decided_at / policy_id) instead of local state
-  const decide = (ids: string[], status: "approved" | "rejected") => {
-    setRows((rs) =>
-      rs.map((r) =>
-        ids.includes(r.id) ? { ...r, status, decidedBy: "أنت" } : r,
-      ),
-    );
-    setSelected([]);
+  const decide = async (ids: string[], status: "approved" | "rejected") => {
+    if (ids.length === 0 || submitting) return;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const res = await hrApiFetch<{ items: LeaveRequest[] }>("/leaves/decide", {
+        method: "PATCH",
+        body: JSON.stringify({ ids, status }),
+      });
+      if (Array.isArray(res.items)) {
+        setRows(res.items);
+      }
+      setSelected([]);
+      setFeedback(
+        status === "approved"
+          ? "تم اعتماد الطلبات المحددة بنجاح."
+          : "تم رفض الطلبات المحددة.",
+      );
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "تعذر تنفيذ القرار.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCreateRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newReq.employeeId || submitting) return;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const res = await hrApiFetch<{ item: LeaveRequest }>("/leaves", {
+        method: "POST",
+        body: JSON.stringify(newReq),
+      });
+      if (res.item) {
+        setRows((prev) => [res.item, ...prev]);
+      }
+      setCreateOpen(false);
+      setFeedback("تم تسجيل طلب الإجازة بنجاح.");
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : "تعذر إنشاء طلب الإجازة.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   // KPIs
   const pending = rows.filter((r) => r.status === "pending");
-  const month = TODAY.slice(0, 7);
+  const month = today.slice(0, 7);
   const approvedMonth = rows.filter(
     (r) => r.status === "approved" && r.startDate.startsWith(month),
   );
   const byType = (t: LeaveType) =>
     approvedMonth.filter((r) => r.leaveType === t).length;
-  const onLeaveToday = rows.filter((r) => covers(r, TODAY));
+  const onLeaveToday = rows.filter((r) => covers(r, today));
   const teachersNoSub = rows.filter(
     (r) =>
       r.status === "approved" && r.person.kind === "teacher" && !r.substitute,
@@ -112,7 +182,7 @@ export function LeaveRequestsView({
 
   // Week strip (Sun → Sat)
   const week = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(TODAY + "T00:00:00Z");
+    const d = new Date(today + "T00:00:00Z");
     d.setUTCDate(d.getUTCDate() + i);
     const iso = d.toISOString().slice(0, 10);
     return {
@@ -151,6 +221,14 @@ export function LeaveRequestsView({
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="flex items-center gap-2 rounded-xl bg-hr-primary-container px-4 py-2.5 text-body-md font-bold text-hr-on-primary shadow-sm hover:opacity-95 cursor-pointer"
+          >
+            <Plus size={18} />
+            طلب إجازة جديد
+          </button>
           <Link
             href="/admin/people/leaves?tab=policies"
             className="flex items-center gap-2 rounded-xl bg-hr-surface-container-low px-4 py-2.5 text-body-md font-semibold hover:bg-hr-surface-container"
@@ -167,6 +245,121 @@ export function LeaveRequestsView({
           </button>
         </div>
       </div>
+
+      {feedback && (
+        <div className="rounded-xl bg-hr-primary/10 px-4 py-2.5 text-body-md font-semibold text-hr-primary">
+          {feedback}
+        </div>
+      )}
+
+      {createOpen && (
+        <form
+          onSubmit={handleCreateRequest}
+          className={`${card} grid grid-cols-1 gap-4 p-5 md:grid-cols-12`}
+        >
+          <div className="md:col-span-4">
+            <label className="mb-1 block text-label-md text-hr-on-surface-variant">
+              الموظف
+            </label>
+            <select
+              required
+              value={newReq.employeeId}
+              onChange={(e) =>
+                setNewReq((p) => ({ ...p, employeeId: e.target.value }))
+              }
+              className={field}
+            >
+              {employees.length === 0 ? (
+                <option value="">لا يوجد موظفون</option>
+              ) : (
+                employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.fullName} ({emp.code})
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-label-md text-hr-on-surface-variant">
+              النوع
+            </label>
+            <select
+              value={newReq.leaveType}
+              onChange={(e) =>
+                setNewReq((p) => ({
+                  ...p,
+                  leaveType: e.target.value as LeaveType,
+                }))
+              }
+              className={field}
+            >
+              {(Object.keys(LEAVE_TYPES) as LeaveType[]).map((k) => (
+                <option key={k} value={k}>
+                  {LEAVE_TYPES[k].label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="md:col-span-3">
+            <label className="mb-1 block text-label-md text-hr-on-surface-variant">
+              من تاريخ
+            </label>
+            <input
+              type="date"
+              required
+              value={newReq.startDate}
+              onChange={(e) =>
+                setNewReq((p) => ({ ...p, startDate: e.target.value }))
+              }
+              className={field}
+            />
+          </div>
+          <div className="md:col-span-3">
+            <label className="mb-1 block text-label-md text-hr-on-surface-variant">
+              إلى تاريخ
+            </label>
+            <input
+              type="date"
+              required
+              value={newReq.endDate}
+              onChange={(e) =>
+                setNewReq((p) => ({ ...p, endDate: e.target.value }))
+              }
+              className={field}
+            />
+          </div>
+          <div className="md:col-span-8">
+            <label className="mb-1 block text-label-md text-hr-on-surface-variant">
+              السبب
+            </label>
+            <input
+              value={newReq.reason}
+              onChange={(e) =>
+                setNewReq((p) => ({ ...p, reason: e.target.value }))
+              }
+              placeholder="سبب الإجازة (اختياري)"
+              className={field}
+            />
+          </div>
+          <div className="flex items-end justify-end gap-2 md:col-span-4">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="h-11 rounded-xl bg-hr-surface-container px-4 text-body-md font-semibold text-hr-on-surface"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || !newReq.employeeId}
+              className="h-11 rounded-xl bg-hr-primary-container px-5 text-body-md font-bold text-hr-on-primary disabled:opacity-50"
+            >
+              حفظ الطلب
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -486,7 +679,7 @@ export function LeaveRequestsView({
               {week.map((w) => (
                 <div
                   key={w.iso}
-                  className={`flex flex-col rounded-xl px-1 py-2 ${w.iso === TODAY ? "bg-hr-primary-container text-hr-on-primary shadow-md" : "bg-hr-surface-container-low"}`}
+                  className={`flex flex-col rounded-xl px-1 py-2 ${w.iso === today ? "bg-hr-primary-container text-hr-on-primary shadow-md" : "bg-hr-surface-container-low"}`}
                 >
                   <span className="text-label-sm font-medium opacity-80">
                     {w.label}

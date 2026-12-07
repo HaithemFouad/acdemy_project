@@ -36,13 +36,14 @@ import {
   Send,
   Shield,
   ShieldCheck,
-  Sparkles,
   UserCheck,
   Wallet,
   Wifi,
   X,
 } from "lucide-react";
+import { EmployeePermissionsPicker } from "@/components/admin/employee-permissions-picker";
 import { hasPermission, useAccess } from "@/lib/rbac/permission-checker";
+import { hrApiFetch, type ApiEmployee } from "@/services/hr-api";
 import { MODE_LABEL, STATUS_LABEL, type EmployeeStatus, type WorkMode } from "../data";
 import type {
   AttendanceRecord,
@@ -100,6 +101,7 @@ export function EmployeeProfileView({
     workMode: initialProfile.employee.workMode,
     workStart: initialProfile.employee.workStart,
     workEnd: initialProfile.employee.workEnd,
+    permissions: initialProfile.employee.permissions ?? [],
   });
 
   const access = useAccess();
@@ -130,49 +132,80 @@ export function EmployeeProfileView({
     window.setTimeout(() => setCopiedPhone(false), 2000);
   };
 
-  const handleStatusChange = (nextStatus: EmployeeStatus) => {
-    setProfile((prev) => ({
-      ...prev,
-      employee: { ...prev.employee, status: nextStatus },
-      accountStatusLabel:
-        nextStatus === "active"
-          ? "نشط ومفعل"
-          : nextStatus === "inactive"
-            ? "موقوف مؤقتًا"
-            : "غير مرتبط بحساب",
-    }));
+  const handleStatusChange = async (nextStatus: EmployeeStatus) => {
     setStatusMenuOpen(false);
-    showNotice(`تم تحديث حالة الموظف إلى «${STATUS_LABEL[nextStatus]}» (واجهة تجريبية)`);
+    try {
+      await hrApiFetch<{ employee: ApiEmployee }>(
+        `/employees/${encodeURIComponent(profile.employee.id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ isActive: nextStatus === "active" }),
+        },
+      );
+      setProfile((prev) => ({
+        ...prev,
+        employee: { ...prev.employee, status: nextStatus },
+        accountStatusLabel:
+          nextStatus === "active"
+            ? "نشط ومفعل"
+            : nextStatus === "inactive"
+              ? "موقوف مؤقتًا"
+              : "غير مرتبط بحساب",
+      }));
+      showNotice(`تم تحديث حالة الموظف إلى «${STATUS_LABEL[nextStatus]}»`);
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : "تعذر تحديث حالة الموظف.",
+      );
+    }
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setProfile((prev) => ({
-      ...prev,
-      employee: {
-        ...prev.employee,
-        name: editDraft.name.trim() || prev.employee.name,
-        jobTitle: editDraft.jobTitle.trim() || prev.employee.jobTitle,
-        department: editDraft.department.trim() || prev.employee.department,
-        team: editDraft.team.trim() ? editDraft.team.trim() : null,
-        mobile: editDraft.mobile.trim() || prev.employee.mobile,
-        email: editDraft.email.trim() || prev.employee.email,
-        workMode: editDraft.workMode,
-        workStart: editDraft.workStart,
-        workEnd: editDraft.workEnd,
-      },
-      departmentDisplay: editDraft.department.startsWith("قسم")
-        ? editDraft.department
-        : `قسم ${editDraft.department}`,
-      teamDisplay: editDraft.team.trim() || "بدون فريق",
-      orgPath: [
-        "أكاديمية هيومان ريزينج",
-        editDraft.department.trim() || prev.employee.department,
-        editDraft.team.trim() || "بدون فريق",
-      ],
-    }));
-    setActiveModal(null);
-    showNotice("تم حفظ التعديلات محليًا (معاينة واجهة فقط)");
+    try {
+      const res = await hrApiFetch<{ employee: ApiEmployee }>(
+        `/employees/${encodeURIComponent(profile.employee.id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            fullName: editDraft.name.trim(),
+            jobTitle: editDraft.jobTitle.trim(),
+            team: editDraft.team.trim() ? editDraft.team.trim() : null,
+            phone: editDraft.mobile.trim(),
+            email: editDraft.email.trim(),
+            workMode: editDraft.workMode,
+            permissions: editDraft.permissions,
+          }),
+        },
+      );
+
+      const updated = res.employee;
+      setProfile((prev) => ({
+        ...prev,
+        employee: {
+          ...prev.employee,
+          name: updated.fullName,
+          jobTitle: updated.jobTitle || prev.employee.jobTitle,
+          team: updated.team ?? null,
+          mobile: updated.phone?.trim() || "غير مسجل",
+          email: updated.email,
+          workMode: updated.workMode,
+          permissions: updated.permissions ?? editDraft.permissions,
+        },
+        teamDisplay: updated.team?.trim() || "بدون فريق",
+        orgPath: [
+          prev.orgPath[0],
+          prev.orgPath[1],
+          updated.team?.trim() || "بدون فريق",
+        ],
+      }));
+      setActiveModal(null);
+      showNotice("تم حفظ تعديلات بيانات الموظف بنجاح.");
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : "تعذر حفظ التعديلات.",
+      );
+    }
   };
 
   const handleDownloadDoc = (doc: EmployeeDocument) => {
@@ -273,49 +306,6 @@ export function EmployeeProfileView({
 
           {/* Action Buttons Row */}
           <div className="flex flex-wrap items-center gap-2 pt-2 xl:pt-0">
-            {/* Status Change Dropdown Button */}
-            {canEdit && (
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setStatusMenuOpen((v) => !v);
-                  }}
-                  aria-expanded={statusMenuOpen}
-                  className="inline-flex items-center gap-2 rounded-xl bg-hr-surface-container-low px-3.5 py-2.5 text-label-lg text-hr-on-surface transition-colors hover:bg-hr-surface-container"
-                >
-                  <span className={`h-2 w-2 rounded-full ${STATUS_DOT[employee.status]}`} />
-                  <span>تغيير الحالة</span>
-                  <ChevronDown size={18} className="text-hr-on-surface-variant" />
-                </button>
-
-                {statusMenuOpen && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-12 z-30 w-48 rounded-xl bg-hr-surface-container-lowest p-1.5 text-right shadow-xl ring-1 ring-hr-outline-variant/30"
-                  >
-                    {(["active", "inactive"] as EmployeeStatus[]).map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => handleStatusChange(st)}
-                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-label-md transition-colors hover:bg-hr-surface-container-low ${
-                          employee.status === st ? "font-bold text-hr-primary" : "text-hr-on-surface"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <span className={`h-2 w-2 rounded-full ${STATUS_DOT[st]}`} />
-                          <span>{STATUS_LABEL[st]}</span>
-                        </span>
-                        {employee.status === st && <Check size={14} className="text-hr-primary" />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Documents Button */}
             <button
               type="button"
@@ -746,7 +736,7 @@ export function EmployeeProfileView({
           <form
             onSubmit={handleSaveEdit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl space-y-4 rounded-2xl bg-hr-surface-container-lowest p-6 shadow-2xl"
+            className="max-h-[88vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-2xl bg-hr-surface-container-lowest p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -850,6 +840,16 @@ export function EmployeeProfileView({
                   />
                 </label>
               </div>
+            </div>
+
+            <div className="border-t border-border-subtle pt-4">
+              <EmployeePermissionsPicker
+                roleId={employee.roles[0] ?? "hr"}
+                value={editDraft.permissions}
+                onChange={(next) =>
+                  setEditDraft({ ...editDraft, permissions: next })
+                }
+              />
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -1061,7 +1061,7 @@ function DisciplinePointsCard({ profile }: { profile: EmployeeProfileData }) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-hr-surface-container-low text-hr-primary">
-            <Sparkles size={20} />
+            <Award size={20} />
           </span>
           <h2 className="text-headline-sm font-semibold text-hr-on-surface">نقاط الانضباط</h2>
         </div>

@@ -3,7 +3,7 @@
 // HR Advance Requests view (طلبات السلف المالية) matching the reference HTML & visual screenshot.
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -24,6 +24,7 @@ import {
   Landmark,
   MailOpen,
   MessageSquare,
+  Plus,
   ReceiptText,
   RefreshCw,
   Search,
@@ -33,8 +34,8 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { hrApiFetch, type ApiEmployee } from "@/services/hr-api";
 import {
-  INITIAL_KPI_SUMMARY,
   type AdvanceRequest,
   type AdvanceStatus,
   type DepartmentKey,
@@ -187,6 +188,32 @@ export function AdvanceRequestsView({
 
   // Toast Notification state
   const [toast, setToast] = useState<{ title: string; message: string } | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [employees, setEmployees] = useState<ApiEmployee[]>([]);
+  const [newAdv, setNewAdv] = useState({
+    employeeId: "",
+    amount: "3000",
+    installmentMonths: "5",
+    reason: "",
+  });
+
+  useEffect(() => {
+    setRequests(initialRequests);
+  }, [initialRequests]);
+
+  useEffect(() => {
+    if (!createOpen || employees.length > 0) return;
+    hrApiFetch<{ items: ApiEmployee[] }>("/employees")
+      .then((res) => {
+        const list = (res.items ?? []).filter((e) => e.roleId !== "ceo");
+        setEmployees(list);
+        if (list[0]) {
+          setNewAdv((p) => ({ ...p, employeeId: p.employeeId || list[0].id }));
+        }
+      })
+      .catch(() => {});
+  }, [createOpen, employees.length]);
 
   const showToast = (title: string, message: string) => {
     setToast({ title, message });
@@ -195,30 +222,17 @@ export function AdvanceRequestsView({
     }, 4000);
   };
 
-  // Dynamic KPI deltas as requests get forwarded to accounting
-  const forwardedCountDelta = useMemo(() => {
-    const initialAccounting = initialRequests.filter((r) => r.status === "accounting").length;
-    const currentAccounting = requests.filter((r) => r.status === "accounting").length;
-    return Math.max(0, currentAccounting - initialAccounting);
-  }, [initialRequests, requests]);
-
-  const kpiNewCount = Math.max(
-    0,
-    INITIAL_KPI_SUMMARY.newCount -
-      requests.filter(
-        (r, idx) =>
-          initialRequests[idx]?.status === "new" && r.status === "accounting",
-      ).length,
-  );
-  const kpiReviewCount = Math.max(
-    0,
-    INITIAL_KPI_SUMMARY.reviewCount -
-      requests.filter(
-        (r, idx) =>
-          initialRequests[idx]?.status === "review" && r.status === "accounting",
-      ).length,
-  );
-  const kpiAccountingCount = INITIAL_KPI_SUMMARY.accountingCount + forwardedCountDelta;
+  // Live KPIs computed directly from requests
+  const kpiTotalCount = requests.length;
+  const kpiTotalAmountFormatted = useMemo(() => {
+    const sum = requests.reduce((acc, r) => acc + (r.amount || 0), 0);
+    return `${sum.toLocaleString("en-US")} ج.م`;
+  }, [requests]);
+  const kpiNewCount = requests.filter((r) => r.status === "new").length;
+  const kpiReviewCount = requests.filter((r) => r.status === "review").length;
+  const kpiAccountingCount = requests.filter((r) => r.status === "accounting").length;
+  const kpiApprovedCount = requests.filter((r) => r.status === "approved").length;
+  const kpiRejectedCount = requests.filter((r) => r.status === "rejected").length;
   const kpiHrActionCount = kpiNewCount + kpiReviewCount;
 
   // Filtered + sorted rows
@@ -270,26 +284,65 @@ export function AdvanceRequestsView({
     setConfirmTarget(req);
   };
 
-  const executeSendToAccounting = () => {
-    if (!confirmTarget) return;
+  const executeSendToAccounting = async () => {
+    if (!confirmTarget || submitting) return;
     const target = confirmTarget;
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === target.id
-          ? {
-              ...r,
-              status: "accounting",
-              actionStatusChip: { label: "بانتظار رد المالية", tone: "secondary" },
-            }
-          : r,
-      ),
-    );
-    setConfirmTarget(null);
-    setDrawerRequestId(null);
-    showToast(
-      `تم إرسال الطلب ${target.id} للحسابات`,
-      `أُحيلت معاملة (${target.employeeName}) بنجاح للمالية للتحقق من السيولة والاعتماد.`,
-    );
+    setSubmitting(true);
+    try {
+      const res = await hrApiFetch<{ item: AdvanceRequest }>(
+        `/advances/${encodeURIComponent(target.id)}/status`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ status: "accounting" }),
+        },
+      );
+      setRequests((prev) =>
+        prev.map((r) => (r.id === target.id && res.item ? res.item : r)),
+      );
+      setConfirmTarget(null);
+      setDrawerRequestId(null);
+      showToast(
+        `تم إرسال الطلب ${target.id} للحسابات`,
+        `أُحيلت معاملة (${target.employeeName}) بنجاح للمالية للتحقق من السيولة والاعتماد.`,
+      );
+    } catch (err) {
+      showToast(
+        "تعذر تحديث حالة الطلب",
+        err instanceof Error ? err.message : "حدث خطأ غير متوقع.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCreateAdvance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newAdv.employeeId || submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await hrApiFetch<{ item: AdvanceRequest }>("/advances", {
+        method: "POST",
+        body: JSON.stringify({
+          employeeId: newAdv.employeeId,
+          amount: Number(newAdv.amount),
+          installmentMonths: Number(newAdv.installmentMonths),
+          reason: newAdv.reason.trim(),
+        }),
+      });
+      if (res.item) {
+        setRequests((prev) => [res.item, ...prev]);
+      }
+      setCreateOpen(false);
+      setNewAdv((p) => ({ ...p, reason: "" }));
+      showToast("تم تسجيل طلب السلفة", "تم حفظ الطلب في قاعدة البيانات بنجاح.");
+    } catch (err) {
+      showToast(
+        "تعذر تسجيل الطلب",
+        err instanceof Error ? err.message : "حدث خطأ غير متوقع.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleExportCsv = () => {
@@ -410,6 +463,14 @@ export function AdvanceRequestsView({
           <div className="z-10 flex w-full flex-wrap items-center justify-end gap-4 xl:w-auto">
             <button
               type="button"
+              onClick={() => setCreateOpen(true)}
+              className="flex items-center gap-2 rounded-xl bg-hr-primary-container px-5 py-2.5 text-label-lg text-hr-on-primary shadow-sm transition-all hover:opacity-95 cursor-pointer"
+            >
+              <Plus size={20} />
+              <span>طلب سلفة جديد</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setGuideOpen(true)}
               className="flex items-center gap-2 rounded-xl bg-hr-surface-container-low px-6 py-2.5 text-label-lg text-hr-primary transition-all hover:bg-hr-surface-container"
             >
@@ -427,6 +488,99 @@ export function AdvanceRequestsView({
           </div>
         </div>
       </div>
+
+      {createOpen && (
+        <form
+          onSubmit={handleCreateAdvance}
+          className="mb-6 grid grid-cols-1 gap-4 rounded-xl bg-hr-surface-container-lowest p-5 shadow-sm md:grid-cols-12"
+        >
+          <div className="md:col-span-4">
+            <label className="mb-1 block text-label-sm font-semibold text-hr-on-surface-variant">
+              الموظف
+            </label>
+            <select
+              required
+              value={newAdv.employeeId}
+              onChange={(e) =>
+                setNewAdv((p) => ({ ...p, employeeId: e.target.value }))
+              }
+              className="h-11 w-full rounded-xl bg-hr-surface-container-low px-3 text-body-md text-hr-on-surface"
+            >
+              {employees.length === 0 ? (
+                <option value="">لا يوجد موظفون</option>
+              ) : (
+                employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.fullName} ({emp.code})
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-label-sm font-semibold text-hr-on-surface-variant">
+              المبلغ
+            </label>
+            <input
+              type="number"
+              min={1}
+              required
+              value={newAdv.amount}
+              onChange={(e) =>
+                setNewAdv((p) => ({ ...p, amount: e.target.value }))
+              }
+              className="h-11 w-full rounded-xl bg-hr-surface-container-low px-3 text-body-md text-hr-on-surface"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-label-sm font-semibold text-hr-on-surface-variant">
+              عدد الأقساط (أشهر)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={36}
+              required
+              value={newAdv.installmentMonths}
+              onChange={(e) =>
+                setNewAdv((p) => ({ ...p, installmentMonths: e.target.value }))
+              }
+              className="h-11 w-full rounded-xl bg-hr-surface-container-low px-3 text-body-md text-hr-on-surface"
+            />
+          </div>
+          <div className="md:col-span-4">
+            <label className="mb-1 block text-label-sm font-semibold text-hr-on-surface-variant">
+              سبب السلفة
+            </label>
+            <input
+              type="text"
+              required
+              value={newAdv.reason}
+              onChange={(e) =>
+                setNewAdv((p) => ({ ...p, reason: e.target.value }))
+              }
+              placeholder="اكتب سبب طلب السلفة..."
+              className="h-11 w-full rounded-xl bg-hr-surface-container-low px-3 text-body-md text-hr-on-surface"
+            />
+          </div>
+          <div className="flex justify-end gap-2 md:col-span-12">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="h-10 rounded-xl bg-hr-surface-container px-4 text-label-md font-semibold text-hr-on-surface"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || !newAdv.employeeId}
+              className="h-10 rounded-xl bg-hr-primary-container px-5 text-label-md font-bold text-hr-on-primary disabled:opacity-50"
+            >
+              حفظ الطلب
+            </button>
+          </div>
+        </form>
+      )}
         {/* KPI Stats Cards (6 Bespoke Metric Panels) */}
         <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
 
@@ -444,12 +598,12 @@ export function AdvanceRequestsView({
 
             <div className="mt-4">
               <div className="text-display-xl leading-none font-bold text-hr-on-surface">
-                {INITIAL_KPI_SUMMARY.totalRequests}
+                {kpiTotalCount}
               </div>
               <div className="mt-2 flex items-center justify-between text-label-sm text-hr-on-surface-variant">
                 <span>إجمالي المبالغ:</span>
                 <span className="font-semibold text-blue-600">
-                  {INITIAL_KPI_SUMMARY.totalAmountFormatted}
+                  {kpiTotalAmountFormatted}
                 </span>
               </div>
             </div>
@@ -534,7 +688,7 @@ export function AdvanceRequestsView({
             </div>
             <div className="mt-4">
               <div className="text-display-xl leading-none font-bold text-hr-tertiary">
-                {INITIAL_KPI_SUMMARY.approvedCount}
+                {kpiApprovedCount}
               </div>
               <div className="mt-2 text-label-sm font-semibold text-hr-tertiary-container">
                 معتمدة للإدراج بالمسير
@@ -555,7 +709,7 @@ export function AdvanceRequestsView({
             </div>
             <div className="mt-4">
               <div className="text-display-xl leading-none font-bold text-hr-error">
-                {INITIAL_KPI_SUMMARY.rejectedCount}
+                {kpiRejectedCount}
               </div>
               <div className="mt-2 text-label-sm font-medium text-hr-on-error-container">
                 رفض مالي من الإدارة
@@ -646,7 +800,7 @@ export function AdvanceRequestsView({
             [
               {
                 key: "all",
-                label: `الكل (${INITIAL_KPI_SUMMARY.totalRequests})`,
+                label: `الكل (${kpiTotalCount})`,
               },
               {
                 key: "hr-action",
@@ -658,7 +812,7 @@ export function AdvanceRequestsView({
               },
               {
                 key: "approved",
-                label: `المعتمدة هذا الشهر (${INITIAL_KPI_SUMMARY.approvedCount})`,
+                label: `المعتمدة هذا الشهر (${kpiApprovedCount})`,
               },
             ] as const
           ).map((pill) => {
@@ -683,7 +837,7 @@ export function AdvanceRequestsView({
             عرض <span className="font-bold text-hr-on-surface">{filteredRows.length}</span>{" "}
             من أصل{" "}
             <span className="font-bold text-hr-on-surface">
-              {INITIAL_KPI_SUMMARY.totalRequests}
+              {kpiTotalCount}
             </span>{" "}
             طلباً
           </div>
@@ -1586,7 +1740,10 @@ export function AdvanceRequestsView({
             <span>
               المبالغ المعلقة:{" "}
               <strong className="font-bold text-hr-secondary">
-                {INITIAL_KPI_SUMMARY.pendingAmountFormatted}
+                {`${requests
+                  .filter((r) => r.status === "new" || r.status === "review" || r.status === "accounting")
+                  .reduce((sum, r) => sum + (r.amount || 0), 0)
+                  .toLocaleString("en-US")} ج.م`}
               </strong>
             </span>
           </div>

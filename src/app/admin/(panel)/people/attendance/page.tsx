@@ -1,12 +1,7 @@
 import { Suspense } from "react";
-import { AttendanceContent, type SearchParams } from "./attendance-content";
+import { AttendanceLiveClient } from "./attendance-live-client";
 
-// searchParams + الوقت الحالي = محتوى ديناميكي، لازم داخل Suspense (المشروع شغّال بـ cacheComponents)
-export default function AttendancePage({
-  searchParams,
-}: {
-  searchParams: Promise<SearchParams>;
-}) {
+export default function AttendancePage() {
   return (
     <Suspense
       fallback={
@@ -15,7 +10,7 @@ export default function AttendancePage({
         </div>
       }
     >
-      <AttendanceContent searchParams={searchParams} />
+      <AttendanceLiveClient />
     </Suspense>
   );
 }

@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
 } from "lucide-react";
+import { hrApiFetch } from "@/services/hr-api";
 import { LEAVE_TYPES, type LeaveType } from "../data";
 import type { Balance, Policy, SalaryEffect } from "./data";
 
@@ -155,31 +156,31 @@ function PolicyCard({
         ? "النسبة بين 1 و99."
         : "";
 
-  function save() {
+  async function save() {
     setSubmitted(true);
     if (error) return;
     const effect: SalaryEffect =
       mode === "partial"
         ? { mode, percent: Number(percent) }
         : ({ mode } as SalaryEffect);
-    // TODO: Server Action: close previous version + insert new leave_policy row (created_by = current HR user)
-    setPolicies((ps) => [
-      ...ps.map((p) =>
-        p.leaveType === type && p.effectiveTo === null
-          ? { ...p, effectiveTo: dayBefore(from) }
-          : p,
-      ),
-      {
-        id: crypto.randomUUID(),
-        leaveType: type,
-        salaryEffect: effect,
-        effectiveFrom: from,
-        effectiveTo: null,
-      },
-    ]);
-    setOpen(false);
-    setSubmitted(false);
-    setFrom("");
+    try {
+      const res = await hrApiFetch<{ policies: Policy[] }>("/leaves/policies", {
+        method: "POST",
+        body: JSON.stringify({
+          leaveType: type,
+          salaryEffect: effect,
+          effectiveFrom: from,
+        }),
+      });
+      if (Array.isArray(res.policies)) {
+        setPolicies(res.policies);
+      }
+      setOpen(false);
+      setSubmitted(false);
+      setFrom("");
+    } catch {
+      // Keep form open if request fails
+    }
   }
 
   return (
@@ -324,11 +325,19 @@ function BalancesTab({
         b.person.code.toLowerCase().includes(q.toLowerCase())),
   );
 
-  // TODO: Server Action: update leave_balance.entitled (unique on user + type + year)
-  const setEntitled = (id: string, v: number) =>
+  const setEntitled = async (id: string, v: number) => {
     setBalances((bs) =>
       bs.map((b) => (b.id === id ? { ...b, entitled: v } : b)),
     );
+    try {
+      await hrApiFetch(`/leaves/balances/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ entitled: v }),
+      });
+    } catch {
+      // Ignore transient error
+    }
+  };
 
   return (
     <div className="flex flex-col gap-4">

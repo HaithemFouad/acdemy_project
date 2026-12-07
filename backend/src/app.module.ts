@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { MongooseModule } from "@nestjs/mongoose";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { AdvancesModule } from "./advances/advances.module";
 import { AttendanceModule } from "./attendance/attendance.module";
 import { AppController } from "./app.controller";
 import { AuthModule } from "./auth/auth.module";
@@ -10,6 +11,11 @@ import { BranchesModule } from "./branches/branches.module";
 import { DepartmentsModule } from "./departments/departments.module";
 import { EmployeesModule } from "./employees/employees.module";
 import { HrModule } from "./hr/hr.module";
+import { LeavesModule } from "./leaves/leaves.module";
+import { PayrollModule } from "./payroll/payroll.module";
+import { PerformanceModule } from "./performance/performance.module";
+import { TasksReportsModule } from "./tasks-reports/tasks-reports.module";
+import { TeacherAffairsModule } from "./teacher-affairs/teacher-affairs.module";
 import { Branch, BranchSchema } from "./schemas/branch.schema";
 import { Department, DepartmentSchema } from "./schemas/department.schema";
 import { User, UserSchema } from "./schemas/user.schema";
@@ -37,10 +43,16 @@ import { TransfersModule } from "./transfers/transfers.module";
       { name: Department.name, schema: DepartmentSchema },
     ]),
     AuthModule,
+    AdvancesModule,
     AttendanceModule,
     BranchesModule,
     DepartmentsModule,
     EmployeesModule,
+    LeavesModule,
+    PayrollModule,
+    PerformanceModule,
+    TasksReportsModule,
+    TeacherAffairsModule,
     TransfersModule,
     HrModule,
   ],

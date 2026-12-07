@@ -33,7 +33,7 @@ export class MailService {
   }> {
     const appDownloadUrl = this.config.get<string>(
       "ATTENDANCE_APP_DOWNLOAD_URL",
-      "https://humanraising.com/apps/hra-attendance.apk",
+      "https://haithem.tech/apps/hra-attendance.apk",
     );
     const user = this.config.get<string>("SMTP_USER", "").trim();
     const pass = this.config.get<string>("SMTP_PASS", "").trim();
@@ -66,7 +66,7 @@ export class MailService {
     const safePassword = escapeHtml(input.temporaryPassword);
     const safeDownloadUrl = /^https?:\/\//i.test(appDownloadUrl)
       ? escapeHtml(appDownloadUrl)
-      : "https://humanraising.com/apps/hra-attendance.apk";
+      : "https://haithem.tech/apps/hra-attendance.apk";
 
     const logoCandidates = [
       path.resolve(process.cwd(), "public", "brand", "logo.png"),

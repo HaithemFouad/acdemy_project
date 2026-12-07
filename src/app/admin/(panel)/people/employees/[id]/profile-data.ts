@@ -1,6 +1,7 @@
 // app/admin/(panel)/hr/employees/[id]/profile-data.ts
-// Mock profile details for employee detail page (`[id]`).
-import { EMPLOYEES, ROLES, type Employee } from "../data";
+// Profile data models and API/mock mappers for employee detail page (`[id]`).
+import type { ApiEmployeeProfileResponse } from "@/services/hr-api";
+import { EMPLOYEES, ROLES, type Employee, type RoleCode } from "../data";
 
 export type AttendanceStatus = "regular" | "late" | "early";
 
@@ -349,5 +350,189 @@ export function buildEmployeeProfile(employee: Employee): EmployeeProfileData {
       },
     ],
     documents: DEFAULT_DOCUMENTS,
+  };
+}
+
+const VALID_ROLE_CODES = new Set<RoleCode>([
+  "ceo",
+  "admin",
+  "hr",
+  "accountant",
+  "technical",
+  "assist",
+  "cs",
+  "team_lead",
+]);
+
+function formatCairoTime(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString("en-GB", {
+    timeZone: "Africa/Cairo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+function formatArabicShortDate(dateKey: string): string {
+  const parsed = new Date(`${dateKey}T12:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return dateKey;
+  return parsed.toLocaleDateString("ar-EG", {
+    day: "numeric",
+    month: "long",
+  });
+}
+
+export function mapApiProfileToViewData(
+  api: ApiEmployeeProfileResponse,
+): EmployeeProfileData {
+  const e = api.employee;
+  const roleCode: RoleCode = VALID_ROLE_CODES.has(e.roleId as RoleCode)
+    ? (e.roleId as RoleCode)
+    : "hr";
+  const roleLabel = ROLES[roleCode] ?? e.roleId;
+  const hiredIso = e.hiredAt ? e.hiredAt.slice(0, 10) : "2026-01-01";
+  const deptName = api.department?.nameAr ?? e.departmentName;
+  const branchName = api.branch?.nameAr ?? e.branchId;
+  const teamLabel = e.team?.trim() || "بدون فريق";
+  const jobTitle =
+    e.jobTitle?.trim() ||
+    (e.roleId === "ceo" ? "المدير التنفيذي" : deptName);
+
+  const employee: Employee = {
+    id: e.id,
+    code: e.code,
+    name: e.fullName,
+    jobTitle,
+    department: deptName,
+    team: e.team ?? null,
+    roles: [roleCode],
+    workMode: e.workMode,
+    workStart: api.department?.shiftStartHHmm ?? e.workStart,
+    workEnd: api.department?.shiftEndHHmm ?? e.workEnd,
+    hiredAt: hiredIso,
+    mobile: e.phone?.trim() || "غير مسجل",
+    email: e.email,
+    status: e.status,
+    permissions: e.permissions ?? [],
+  };
+
+  const deptDisplay = deptName.startsWith("قسم")
+    ? deptName
+    : `قسم ${deptName}`;
+
+  const attendanceRows: AttendanceRecord[] = api.attendance.logs.map((log) => {
+    const late = log.lateMinutes ?? 0;
+    return {
+      date: formatArabicShortDate(log.dateKey),
+      checkIn: formatCairoTime(log.checkInAt),
+      checkOut: formatCairoTime(log.checkOutAt),
+      delayLabel: late > 0 ? `${late} د` : "0 د",
+      status: late > 0 ? "late" : "regular",
+    };
+  });
+
+  const leadName = api.department?.managerName?.trim() || "غير محدد";
+  const baseSalary = e.baseSalary ?? 0;
+  const formattedSalary = baseSalary.toLocaleString("en-US");
+
+  const roleHistory: RoleHistoryEntry[] = [
+    {
+      title: jobTitle,
+      statusLabel: "ساري",
+      active: true,
+      meta: `${roleLabel} • ${deptName}`,
+    },
+    ...api.transfers.map((t) => ({
+      title: `نقل من ${t.fromDepartmentName} إلى ${t.toDepartmentName}`,
+      statusLabel: t.createdAt ? formatArabicDate(t.createdAt.slice(0, 10)) : "منفّذ",
+      active: false,
+      meta: t.reason ? `السبب: ${t.reason}` : `بقيادة: ${t.toLeadName || "—"}`,
+    })),
+  ];
+
+  const nowMonthLabel = new Date().toLocaleDateString("ar-EG", {
+    month: "long",
+    year: "numeric",
+  });
+
+  return {
+    employee,
+    initials: getInitials(e.fullName),
+    departmentDisplay: deptDisplay,
+    teamDisplay: teamLabel,
+    roleBadgeLabel: roleLabel,
+    hiredFormatted: formatArabicDate(hiredIso),
+    tenureLabel: computeTenure(hiredIso),
+    accountStatusLabel:
+      e.status === "active" ? "نشط ومفعل" : "موقوف مؤقتًا",
+    orgPath: [branchName, deptName, teamLabel],
+    teamLead: {
+      name: leadName,
+      initials: getInitials(leadName),
+      roleLabel: "قائد القسم",
+    },
+    workHoursPerDay: "حسب جدول القسم",
+    attendancePolicyNote:
+      e.workMode === "remote"
+        ? "دوام عن بُعد — يتم تسجيل الحضور والانصراف عبر QR وبوابة الموقع."
+        : "دوام مكتبي — يتطلب مسح QR داخل النطاق الجغرافي للفرع.",
+    lastAutoSync: "متصل بقاعدة البيانات الحية",
+    attendanceMonthLabel: `سجل الحضور (${nowMonthLabel})`,
+    attendanceRecordedDays: api.attendance.totalDays,
+    attendanceStats: {
+      presentDays: api.attendance.totalDays,
+      lateDays: api.attendance.lateDays,
+      totalDelayMinutes: api.attendance.totalDelayMinutes,
+    },
+    attendanceRows,
+    violations: {
+      unresolvedCount: 0,
+      maxBeforePenalty: 3,
+      percentage: 0,
+      alertActive: false,
+      policyNote: "لا توجد مخالفات مسجلة حتى الآن.",
+      streakCurrent: api.attendance.onTimeDays,
+      streakTarget: 4,
+      streakPercent: Math.min(100, Math.round((api.attendance.onTimeDays / 4) * 100)),
+      streakNote: `${api.attendance.onTimeDays} أيام التزام بالحضور في الموعد`,
+    },
+    discipline: {
+      points: api.attendance.onTimeDays,
+      badgeLabel: api.attendance.onTimeDays > 0 ? "سجل منتظم" : "قيد المتابعة",
+      description: "تُحتسب نقاط الالتزام بناءً على سجلات الحضور الفعلية.",
+      usedForLeave: 0,
+    },
+    leaves: {
+      cycleYear: new Date().getFullYear(),
+      balances: [
+        { key: "annual", label: "سنوية", remaining: 21, total: 21, unitLabel: "يوم", percent: 100 },
+        { key: "sick", label: "مرضية", remaining: 15, total: 15, unitLabel: "يوم", percent: 100 },
+        { key: "emergency", label: "طارئة", remaining: 5, total: 5, unitLabel: "أيام", percent: 100 },
+      ],
+      lastRequest: {
+        typeLabel: "لا يوجد",
+        daysLabel: "0 أيام",
+        rangeLabel: "—",
+        statusLabel: "لا توجد طلبات",
+      },
+    },
+    ledger: [],
+    payroll: {
+      monthLabel: `ملخص الراتب (${nowMonthLabel})`,
+      statusLabel: "أساسي",
+      gross: formattedSalary,
+      bonuses: "0",
+      deductions: "0",
+      leaveImpact: "0",
+      advanceAmount: "0",
+      advanceDeductionNote: "لا توجد سلف نشطة",
+      net: formattedSalary,
+      currency: "EGP",
+    },
+    roleHistory,
+    documents: [],
   };
 }

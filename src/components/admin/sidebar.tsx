@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { ADMIN_NAV_SECTIONS, type NavSection } from "@/lib/navigation/admin-nav";
+import { hasPermission, useAccess } from "@/lib/rbac/permission-checker";
 import { cn } from "@/lib/utils/cn";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -71,26 +72,42 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   const [panelQuery, setPanelQuery] = useState("");
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const access = useAccess();
+
+  const visibleSections = useMemo(() => {
+    return ADMIN_NAV_SECTIONS.map((section) => {
+      if (section.deferred) {
+        return access.permissions.has("*") ? section : null;
+      }
+      const allowedItems = section.items.filter(
+        (item) =>
+          !item.requiredPermission ||
+          hasPermission(access, item.requiredPermission),
+      );
+      if (allowedItems.length === 0) return null;
+      return { ...section, items: allowedItems };
+    }).filter((s): s is NavSection => s !== null);
+  }, [access]);
 
   const primaryGroup = useMemo(
-    () => ADMIN_NAV_SECTIONS.filter((s) => s.key === "overview"),
-    [],
+    () => visibleSections.filter((s) => s.key === "overview"),
+    [visibleSections],
   );
   const operationalGroup = useMemo(
     () =>
-      ADMIN_NAV_SECTIONS.filter(
+      visibleSections.filter(
         (s) => !s.deferred && s.key !== "overview",
       ),
-    [],
+    [visibleSections],
   );
   const deferredGroup = useMemo(
-    () => ADMIN_NAV_SECTIONS.filter((s) => s.deferred),
-    [],
+    () => visibleSections.filter((s) => s.deferred),
+    [visibleSections],
   );
 
   const selectedPanelSection = useMemo(
-    () => ADMIN_NAV_SECTIONS.find((s) => s.key === activePanelKey) ?? null,
-    [activePanelKey],
+    () => visibleSections.find((s) => s.key === activePanelKey) ?? null,
+    [visibleSections, activePanelKey],
   );
 
   const filteredPanelItems = useMemo(() => {

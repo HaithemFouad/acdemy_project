@@ -24,15 +24,27 @@ export class RolesGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<{
-      user?: { roleId?: string };
+      user?: { roleId?: string; permissions?: string[] };
     }>();
     const roleId = request.user?.roleId;
+    const permissions = request.user?.permissions ?? [];
 
-    if (!roleId || !requiredRoles.includes(roleId)) {
-      throw new ForbiddenException(
-        "ليس لديك صلاحية تنفيذ هذا الإجراء.",
-      );
+    if (roleId === "ceo" || permissions.includes("*")) {
+      return true;
     }
-    return true;
+
+    if (roleId && requiredRoles.includes(roleId)) {
+      return true;
+    }
+
+    // Allow employees with explicit section permissions (e.g. people.*) to access their assigned module APIs
+    if (
+      requiredRoles.includes("hr") &&
+      permissions.some((p) => p.startsWith("people."))
+    ) {
+      return true;
+    }
+
+    throw new ForbiddenException("ليس لديك صلاحية تنفيذ هذا الإجراء.");
   }
 }

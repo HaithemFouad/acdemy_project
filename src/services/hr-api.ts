@@ -95,6 +95,11 @@ export interface ApiEmployee {
   code: string;
   fullName: string;
   email: string;
+  phone?: string;
+  jobTitle?: string;
+  team?: string | null;
+  hiredAt?: string;
+  baseSalary?: number;
   roleId: string;
   branchId: string;
   departmentId: string;
@@ -103,6 +108,48 @@ export interface ApiEmployee {
   workStart: string;
   workEnd: string;
   status: "active" | "inactive";
+  attendanceRequired?: boolean;
+  permissions?: string[];
+}
+
+export interface ApiEmployeeProfileResponse {
+  employee: ApiEmployee;
+  branch: {
+    branchId: string;
+    nameAr: string;
+    type: "physical" | "virtual";
+    timezone: string;
+  } | null;
+  department: {
+    departmentId: string;
+    nameAr: string;
+    managerName: string;
+    shiftStartHHmm: string;
+    shiftEndHHmm: string;
+    graceMinutes: number;
+  } | null;
+  attendance: {
+    totalDays: number;
+    onTimeDays: number;
+    lateDays: number;
+    totalDelayMinutes: number;
+    logs: Array<{
+      id: string;
+      dateKey: string;
+      checkInAt: string | null;
+      checkOutAt: string | null;
+      lateMinutes: number;
+      outcome: string;
+    }>;
+  };
+  transfers: Array<{
+    id: string;
+    fromDepartmentName: string;
+    toDepartmentName: string;
+    toLeadName: string;
+    reason: string;
+    createdAt: string;
+  }>;
 }
 
 export interface ApiTransfer {

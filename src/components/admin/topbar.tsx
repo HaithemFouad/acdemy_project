@@ -17,7 +17,7 @@ interface TopbarProps {
 export function Topbar({ onOpenMobileMenu }: TopbarProps) {
   const router = useRouter();
   const access = useAccess();
-  const isCeo = access.roleId === "ceo";
+  const isCeo = access.isAuthenticated && access.roleId === "ceo";
 
   return (
     <header className="sticky top-0 z-30 flex h-[72px] shrink-0 items-center justify-between gap-4 border-b border-border-default bg-surface/90 px-4 backdrop-blur-md lg:px-6">

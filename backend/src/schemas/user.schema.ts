@@ -14,6 +14,21 @@ export class User {
   @Prop({ required: true, trim: true })
   fullName: string;
 
+  @Prop({ type: String, default: "", trim: true })
+  phone: string;
+
+  @Prop({ type: String, default: "", trim: true })
+  jobTitle: string;
+
+  @Prop({ type: String, default: null, trim: true })
+  team: string | null;
+
+  @Prop({ type: Date, default: null })
+  hiredAt: Date | null;
+
+  @Prop({ type: Number, default: 0 })
+  baseSalary: number;
+
   @Prop({ required: true, unique: true })
   code: string;
 

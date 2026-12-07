@@ -12,7 +12,7 @@ export const QR_ROTATION_SECONDS = 30 as const;
 export const DEFAULT_EARLY_CHECKIN_MINUTES = 30 as const;
 export const ATTENDANCE_APP_DOWNLOAD_URL =
   process.env.NEXT_PUBLIC_ATTENDANCE_APP_DOWNLOAD_URL ??
-  "https://humanraising.com/apps/hra-attendance.apk";
+  "https://haithem.tech/apps/hra-attendance.apk";
 
 export interface EmployeeOnboardingEmailPayload {
   toEmail: string;

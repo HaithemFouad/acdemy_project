@@ -18,6 +18,10 @@ import {
   useDepartmentsStore,
 } from "@/services/departments-store";
 import {
+  EmployeePermissionsPicker,
+  getDefaultPermissionsForRole,
+} from "@/components/admin/employee-permissions-picker";
+import {
   hrApiFetch,
   type ApiBranch,
   type ApiDepartment,
@@ -127,8 +131,9 @@ function generateTemporaryPassword(): string {
 }
 
 const input =
-  "h-[46px] w-full rounded-xl bg-hr-surface-container-low ps-11 pe-4 text-body-md text-hr-on-surface focus:bg-hr-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-hr-primary/20 transition-colors";
-const select = input + " appearance-none cursor-pointer pe-9";
+  "h-[46px] w-full rounded-xl bg-hr-surface-container-low pr-11 pl-4 text-body-md text-hr-on-surface focus:bg-hr-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-hr-primary/20 transition-colors [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-11 [&::-webkit-calendar-picker-indicator]:cursor-pointer";
+const select =
+  "h-[46px] w-full rounded-xl bg-hr-surface-container-low pr-11 pl-9 text-body-md text-hr-on-surface focus:bg-hr-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-hr-primary/20 transition-colors appearance-none cursor-pointer";
 
 function Section({
   id,
@@ -271,6 +276,9 @@ export function EmployeeForm() {
   const [onboardingEmail, setOnboardingEmail] =
     useState<EmployeeOnboardingEmailPayload | null>(null);
   const [copiedPass, setCopiedPass] = useState(false);
+  const [customPermissions, setCustomPermissions] = useState<string[]>(() =>
+    getDefaultPermissionsForRole(f.role),
+  );
   const [savingApi, setSavingApi] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [emailSentByServer, setEmailSentByServer] = useState(false);
@@ -345,6 +353,7 @@ export function EmployeeForm() {
           workMode: f.workMode,
           isDepartmentLead: f.isTeamLead,
           sendOnboardingEmail: f.sendAppCredentialsEmail,
+          permissions: customPermissions,
         }),
       });
 
@@ -918,7 +927,11 @@ export function EmployeeForm() {
                 id="role"
                 className={select}
                 value={f.role}
-                onChange={(e) => set("role", e.target.value)}
+                onChange={(e) => {
+                  const nextRole = e.target.value;
+                  set("role", nextRole);
+                  setCustomPermissions(getDefaultPermissionsForRole(nextRole));
+                }}
               >
                 <option value="">اختر الدور</option>
                 {ROLES.map((r) => (
@@ -973,6 +986,14 @@ export function EmployeeForm() {
               ))}
             </div>
           </div>
+        </div>
+
+        <div className="mt-6">
+          <EmployeePermissionsPicker
+            roleId={f.role}
+            value={customPermissions}
+            onChange={setCustomPermissions}
+          />
         </div>
 
         {/* إرسال بيانات الدخول للتطبيق عبر البريد الإلكتروني */}
