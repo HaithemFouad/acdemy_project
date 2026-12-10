@@ -13,7 +13,6 @@ import {
   UserX,
   type LucideIcon,
 } from "lucide-react";
-import { HeaderCheckoutPill } from "@/components/attendance/header-checkout-pill";
 import { LiveAttendanceHistory } from "@/components/attendance/live-hr-sync";
 import { DEPARTMENTS } from "../employees/new/data";
 import { rows, summary, type Row } from "./data";
@@ -207,7 +206,6 @@ export async function AttendanceContent({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <HeaderCheckoutPill variant="button" />
           <div className="flex items-center rounded-xl bg-hr-surface-container-low px-2 py-1.5 shadow-sm">
           <Link
             href={href({ date: addDays(date, -1), page: "" })}

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 export type HrCardTone =
@@ -11,35 +11,35 @@ export type HrCardTone =
 
 const TONE_MAP: Record<
   HrCardTone,
-  { bar: string; iconBg: string; value: string }
+  { colorVar: string; iconBg: string; value: string }
 > = {
   primary: {
-    bar: "bg-hr-primary",
+    colorVar: "var(--status-purple)",
     iconBg: "bg-hr-primary-fixed text-hr-primary",
     value: "text-hr-primary",
   },
   secondary: {
-    bar: "bg-hr-secondary",
+    colorVar: "var(--status-teal)",
     iconBg: "bg-hr-secondary-fixed/60 text-hr-secondary",
     value: "text-hr-secondary",
   },
   success: {
-    bar: "bg-hr-tertiary-container",
+    colorVar: "var(--status-green)",
     iconBg: "bg-hr-tertiary-fixed/40 text-hr-tertiary-container",
     value: "text-hr-tertiary-container",
   },
   warning: {
-    bar: "bg-amber-500",
-    iconBg: "bg-amber-100 text-amber-800",
-    value: "text-amber-700",
+    colorVar: "var(--status-amber)",
+    iconBg: "bg-warning-soft text-warning",
+    value: "text-warning",
   },
   danger: {
-    bar: "bg-hr-error",
+    colorVar: "var(--status-red)",
     iconBg: "bg-hr-error-container text-hr-error",
     value: "text-hr-error",
   },
   neutral: {
-    bar: "bg-border-strong",
+    colorVar: "var(--status-blue)",
     iconBg: "bg-hr-surface-container-low text-hr-on-surface-variant",
     value: "text-hr-on-surface",
   },
@@ -61,8 +61,10 @@ export function HrStatCard({
   const styles = TONE_MAP[tone];
 
   return (
-    <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border-subtle bg-hr-surface-container-lowest p-5 shadow-sm transition-colors">
-      <div className={`absolute inset-x-0 top-0 h-1 ${styles.bar}`} />
+    <div
+      className="glass-stat flex flex-col justify-between p-5"
+      style={{ "--c": styles.colorVar } as CSSProperties}
+    >
 
       <div className="flex items-center justify-between gap-2">
         <span className="text-label-md font-medium text-hr-on-surface-variant">

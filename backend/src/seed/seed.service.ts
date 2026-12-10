@@ -137,7 +137,16 @@ export class SeedService implements OnModuleInit {
 
   private async seedUsers(): Promise<void> {
     const ceoHash = await bcrypt.hash("CeoAcademy@2026", 10);
-    const staffHash = await bcrypt.hash("Staff@2026", 10);
+
+    await this.userModel.deleteMany({
+      email: {
+        $in: [
+          "sara.hr@hra.academy",
+          "ziyad.tech@hra.academy",
+          "omar.cs@hra.academy",
+        ],
+      },
+    });
 
     const users = [
       {
@@ -154,53 +163,6 @@ export class SeedService implements OnModuleInit {
         isActive: true,
         attendanceRequired: false,
       },
-      {
-        email: "sara.hr@hra.academy",
-        passwordHash: staffHash,
-        fullName: "سارة محمود حسن",
-        code: "EMP-1001",
-        roleId: "hr",
-        branchId: "br_cairo",
-        departmentId: "hr",
-        workMode: "office",
-        dashboardRoute: "/admin/people/dashboard",
-        permissions: [
-          "people.dashboard.view",
-          "people.employees.view",
-          "people.employees.create",
-          "people.attendance.view",
-        ],
-        isActive: true,
-        attendanceRequired: true,
-      },
-      {
-        email: "ziyad.tech@hra.academy",
-        passwordHash: staffHash,
-        fullName: "زياد إبراهيم الفاسي",
-        code: "EMP-1002",
-        roleId: "technical",
-        branchId: "br_cairo",
-        departmentId: "tech",
-        workMode: "office",
-        dashboardRoute: "/admin/overview",
-        permissions: ["academics.dashboard.view"],
-        isActive: true,
-        attendanceRequired: true,
-      },
-      {
-        email: "omar.cs@hra.academy",
-        passwordHash: staffHash,
-        fullName: "عمر طارق",
-        code: "EMP-1003",
-        roleId: "cs",
-        branchId: "br_cairo",
-        departmentId: "cs",
-        workMode: "remote",
-        dashboardRoute: "/admin/overview",
-        permissions: ["cs.dashboard.view"],
-        isActive: true,
-        attendanceRequired: true,
-      },
     ];
 
     for (const u of users) {
@@ -215,6 +177,6 @@ export class SeedService implements OnModuleInit {
       );
     }
 
-    this.logger.log("MongoDB seed verified (CEO Academy, HR, Branches, Departments).");
+    this.logger.log("MongoDB seed verified (CEO Academy, Branches, Departments).");
   }
 }

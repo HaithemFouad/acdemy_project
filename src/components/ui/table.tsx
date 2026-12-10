@@ -6,11 +6,13 @@ export function Table({
   ...props
 }: HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-x-auto rounded-xl border border-border-default bg-surface">
-      <table
-        className={cn("w-full caption-bottom text-sm text-start", className)}
-        {...props}
-      />
+    <div className="glass w-full overflow-hidden">
+      <div className="w-full overflow-x-auto">
+        <table
+          className={cn("w-full caption-bottom text-sm text-start", className)}
+          {...props}
+        />
+      </div>
     </div>
   );
 }
@@ -22,7 +24,7 @@ export function TableHeader({
   return (
     <thead
       className={cn(
-        "border-b border-border-default bg-surface-secondary text-xs font-bold text-text-secondary",
+        "border-b border-border-subtle bg-surface-secondary text-xs font-bold text-text-secondary",
         className,
       )}
       {...props}

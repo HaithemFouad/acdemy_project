@@ -11,8 +11,6 @@ import {
 import { Throttle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
 import {
-  ExchangeQrChallengeDto,
-  IssueQrChallengeDto,
   LoginDto,
   MobileLoginDto,
   RefreshTokenDto,
@@ -51,9 +49,33 @@ export class AuthController {
   @Post("login")
   async login(
     @Body() dto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.authService.login(dto.email, dto.password);
+    const xff = req.headers["x-forwarded-for"];
+    const firstXff = Array.isArray(xff)
+      ? xff[0]
+      : typeof xff === "string"
+        ? xff.split(",")[0]?.trim()
+        : undefined;
+    const realIp =
+      typeof req.headers["x-real-ip"] === "string"
+        ? req.headers["x-real-ip"].trim()
+        : undefined;
+    const clientIp = (firstXff || realIp || req.ip || "").replace(
+      /^::ffff:/,
+      "",
+    );
+
+    const result = await this.authService.login(
+      dto.email,
+      dto.password,
+      dto.branchId,
+      dto.departmentId,
+      clientIp,
+      dto.lat,
+      dto.lng,
+    );
     setWebAuthCookies(res, result.accessToken, result.refreshToken);
     return {
       accessToken: result.accessToken,
@@ -107,54 +129,6 @@ export class AuthController {
     res.clearCookie("hra_access_token", { path: "/" });
     res.clearCookie("hra_refresh_token", { path: "/" });
     return { ok: true };
-  }
-
-  @Throttle({ default: { limit: 15, ttl: 60_000 } })
-  @Post("qr-challenge/issue")
-  async issueQrChallenge(
-    @Body() dto: IssueQrChallengeDto,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const challenge = await this.authService.issueQrChallenge(
-      dto.branchId,
-      dto.departmentId,
-    );
-    res.cookie(challenge.cookieName, challenge.browserVerifier, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 90 * 1000,
-    });
-    return {
-      tokenId: challenge.tokenId,
-      expiresAt: challenge.expiresAt,
-    };
-  }
-
-  @Throttle({ default: { limit: 45, ttl: 60_000 } })
-  @Post("qr-challenge/exchange")
-  async exchangeQrChallenge(
-    @Body() dto: ExchangeQrChallengeDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const cookieName = this.authService.qrCookieName(dto.tokenId);
-    const verifier = req.cookies?.[cookieName] as string | undefined;
-    const result = await this.authService.exchangeQrChallenge(
-      dto.tokenId,
-      verifier,
-    );
-
-    if (result.status === "authorized") {
-      setWebAuthCookies(res, result.accessToken, result.refreshToken);
-      return {
-        status: "authorized",
-        user: result.user,
-      };
-    }
-
-    return result;
   }
 
   @UseGuards(JwtAuthGuard)

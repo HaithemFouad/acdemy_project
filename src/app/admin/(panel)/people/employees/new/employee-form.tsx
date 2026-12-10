@@ -8,10 +8,16 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ATTENDANCE_APP_DOWNLOAD_URL,
-  type EmployeeOnboardingEmailPayload,
-} from "@/domain/attendance-qr";
+
+interface EmployeeOnboardingEmailPayload {
+  toEmail: string;
+  employeeName: string;
+  departmentName: string;
+  temporaryPassword: string;
+  portalUrl: string;
+}
+
+const WEB_PORTAL_URL = "https://haithem.tech/admin/login";
 import { saveBranches, useBranchesStore } from "@/services/branches-store";
 import {
   saveDepartments,
@@ -277,7 +283,14 @@ export function EmployeeForm() {
     useState<EmployeeOnboardingEmailPayload | null>(null);
   const [copiedPass, setCopiedPass] = useState(false);
   const [customPermissions, setCustomPermissions] = useState<string[]>(() =>
-    getDefaultPermissionsForRole(f.role),
+    f.role === "ceo" || f.role === "admin"
+      ? ["*"]
+      : [
+          "workspace.daily_report.view",
+          "workspace.tasks.view",
+          "workspace.advances.view",
+          "workspace.leaves.view",
+        ],
   );
   const [savingApi, setSavingApi] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -341,7 +354,7 @@ export function EmployeeForm() {
     try {
       const res = await hrApiFetch<{
         temporaryPassword: string;
-        emailDelivery: { sent: boolean; appDownloadUrl: string };
+        emailDelivery: { sent: boolean; portalUrl?: string };
       }>("/employees", {
         method: "POST",
         body: JSON.stringify({
@@ -364,8 +377,7 @@ export function EmployeeForm() {
         departmentName: dept?.name ?? f.departmentId,
         temporaryPassword:
           res.temporaryPassword || generateTemporaryPassword(),
-        appDownloadUrl:
-          res.emailDelivery?.appDownloadUrl || ATTENDANCE_APP_DOWNLOAD_URL,
+        portalUrl: res.emailDelivery?.portalUrl || WEB_PORTAL_URL,
       });
       setCopiedPass(false);
     } catch (err) {
@@ -930,7 +942,16 @@ export function EmployeeForm() {
                 onChange={(e) => {
                   const nextRole = e.target.value;
                   set("role", nextRole);
-                  setCustomPermissions(getDefaultPermissionsForRole(nextRole));
+                  setCustomPermissions(
+                    nextRole === "ceo" || nextRole === "admin"
+                      ? ["*"]
+                      : [
+                          "workspace.daily_report.view",
+                          "workspace.tasks.view",
+                          "workspace.advances.view",
+                          "workspace.leaves.view",
+                        ],
+                  );
                 }}
               >
                 <option value="">اختر الدور</option>
@@ -1034,7 +1055,7 @@ export function EmployeeForm() {
                   تم حفظ بيانات الموظف وتجهيز رسالة البريد الإلكتروني
                 </h3>
                 <p className="text-xs opacity-90">
-                  تم توليد كلمة المرور المؤقتة ورابط التطبيق وإعداد الإرسال إلى{" "}
+                  تم توليد كلمة المرور المؤقتة ورابط بوابة الدخول وإعداد الإرسال إلى{" "}
                   <strong dir="ltr">{onboardingEmail.toEmail}</strong>
                 </p>
               </div>
@@ -1055,7 +1076,7 @@ export function EmployeeForm() {
             </div>
             <div>
               <span className="text-hr-on-surface-variant">
-                كلمة مرور التطبيق المولّدة:
+                كلمة المرور المؤقتة المولّدة:
               </span>
               <div className="mt-1 flex items-center gap-2">
                 <code
@@ -1081,11 +1102,10 @@ export function EmployeeForm() {
             </div>
             <div>
               <span className="text-hr-on-surface-variant">
-                رابط تحميل تطبيق الحضور (Android):
+                رابط بوابة دخول الموظفين:
               </span>
               <div className="mt-1 flex items-center gap-1.5 font-mono font-bold text-hr-secondary" dir="ltr">
-                <Download size={13} className="shrink-0" />
-                <span className="truncate">{onboardingEmail.appDownloadUrl}</span>
+                <span className="truncate">{onboardingEmail.portalUrl}</span>
               </div>
             </div>
           </div>

@@ -14,7 +14,6 @@ import {
   UserCheck,
   UserX,
 } from "lucide-react";
-import { HeaderCheckoutPill } from "@/components/attendance/header-checkout-pill";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   hrApiFetch,
@@ -236,7 +235,6 @@ export function AttendanceLiveClient() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <HeaderCheckoutPill />
           <button
             type="button"
             onClick={() => void loadAll(true)}

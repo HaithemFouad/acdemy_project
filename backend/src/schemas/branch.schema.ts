@@ -25,6 +25,9 @@ export class Branch {
 
   @Prop({ required: true, default: 150 })
   radiusMeters: number;
+
+  @Prop({ type: [String], default: [] })
+  allowedIps: string[];
 }
 
 export const BranchSchema = SchemaFactory.createForClass(Branch);

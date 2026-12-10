@@ -10,7 +10,7 @@ import { randomBytes, randomInt } from "crypto";
 import { Model, Types } from "mongoose";
 import {
   resolveDashboardRoute,
-  ROLE_DEFAULT_PERMISSIONS,
+  WORKSPACE_DEFAULT_PERMISSIONS,
 } from "../auth/role-permissions";
 import { MailService } from "../mail/mail.service";
 import {
@@ -255,8 +255,11 @@ export class EmployeesService {
         callerRoleId === "ceo"
           ? dto.permissions
           : dto.permissions.filter((p) => p !== "*");
-      user.permissions = sanitized;
-      user.dashboardRoute = resolveDashboardRoute(user.roleId, sanitized);
+      const merged = sanitized.includes("*")
+        ? ["*"]
+        : Array.from(new Set([...WORKSPACE_DEFAULT_PERMISSIONS, ...sanitized]));
+      user.permissions = merged;
+      user.dashboardRoute = resolveDashboardRoute(user.roleId, merged);
     } else if (dto.roleId !== undefined) {
       user.dashboardRoute = resolveDashboardRoute(
         user.roleId,
@@ -330,12 +333,23 @@ export class EmployeesService {
       );
     }
 
-    const resolvedPermissions =
-      dto.permissions && dto.permissions.length > 0
-        ? callerRoleId === "ceo"
-          ? dto.permissions
-          : dto.permissions.filter((p) => p !== "*")
-        : (ROLE_DEFAULT_PERMISSIONS[dto.roleId] ?? ["people.attendance.view"]);
+    const resolvedPermissions = (() => {
+      if (dto.roleId === "ceo" || dto.roleId === "admin") {
+        return ["*"];
+      }
+      if (dto.permissions && dto.permissions.length > 0) {
+        const sanitized =
+          callerRoleId === "ceo"
+            ? dto.permissions
+            : dto.permissions.filter((p) => p !== "*");
+        return sanitized.includes("*")
+          ? ["*"]
+          : Array.from(
+              new Set([...WORKSPACE_DEFAULT_PERMISSIONS, ...sanitized]),
+            );
+      }
+      return [...WORKSPACE_DEFAULT_PERMISSIONS];
+    })();
 
     const created = await this.userModel.create({
       email,
@@ -367,8 +381,7 @@ export class EmployeesService {
         : {
             sent: false,
             reason: "SKIPPED_BY_HR",
-            appDownloadUrl:
-              "https://haithem.tech/apps/hra-attendance.apk",
+            portalUrl: "https://haithem.tech/admin/login",
           };
 
     return {

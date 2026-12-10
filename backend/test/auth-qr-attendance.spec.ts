@@ -1,10 +1,9 @@
-import { ConflictException, ForbiddenException } from "@nestjs/common";
+import { ForbiddenException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
 import { AudienceGuard } from "../src/auth/audience.guard";
 import { AuthService } from "../src/auth/auth.service";
-import { AttendanceService } from "../src/attendance/attendance.service";
 
 describe("Security & Concurrency Integration/Unit Suite", () => {
   const config = new ConfigService({
@@ -55,8 +54,17 @@ describe("Security & Concurrency Integration/Unit Suite", () => {
     const userModel = {
       findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(currentDoc) })),
     } as never;
-    const qrTokenModel = {} as never;
-    const auth = new AuthService(userModel, qrTokenModel, jwt, config);
+    const branchModel = {
+      findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
+    } as never;
+    const deptModel = {
+      findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
+    } as never;
+    const logModel = {
+      findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null), exec: jest.fn().mockResolvedValue(null) })),
+      create: jest.fn().mockResolvedValue({}),
+    } as never;
+    const auth = new AuthService(userModel, branchModel, deptModel, logModel, jwt, config);
 
     await expect(auth.mobileLogin("CEO-0001", "Staff@2026")).rejects.toThrow(
       ForbiddenException,
@@ -102,7 +110,17 @@ describe("Security & Concurrency Integration/Unit Suite", () => {
       findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(doc) })),
       findById: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(doc) })),
     } as never;
-    const auth = new AuthService(userModel, {} as never, jwt, config);
+    const branchModel = {
+      findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
+    } as never;
+    const deptModel = {
+      findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
+    } as never;
+    const logModel = {
+      findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null), exec: jest.fn().mockResolvedValue(null) })),
+      create: jest.fn().mockResolvedValue({}),
+    } as never;
+    const auth = new AuthService(userModel, branchModel, deptModel, logModel, jwt, config);
 
     const webRes = await auth.login("sara@hra.academy", "Staff@2026");
     const firstWebHash = doc.webRefreshTokenHash;
@@ -125,349 +143,78 @@ describe("Security & Concurrency Integration/Unit Suite", () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it("Exchange rejects wrong browser without matching verifier cookie and supports grace retry", async () => {
-    const auth = new AuthService(
-      {
-        findById: jest.fn(() => ({
-          exec: jest.fn().mockResolvedValue({
-            _id: "u1",
-            email: "sara@hra.academy",
-            fullName: "Sara",
-            code: "EMP-1001",
-            roleId: "hr",
-            branchId: "br_cairo",
-            departmentId: "hr",
-            workMode: "office",
-            dashboardRoute: "/admin/people/dashboard",
-            permissions: [],
-            isActive: true,
-            attendanceRequired: true,
-            save: jest.fn().mockResolvedValue(undefined),
-          }),
-        })),
-      } as never,
-      {
-        create: jest.fn().mockResolvedValue({}),
-        findOne: jest.fn().mockImplementation(() => ({
-          lean: jest.fn().mockResolvedValue({
-            tokenId: "hra_in_1234567890ab",
-            channel: "web_login",
-            status: "authorized",
-            authorizedUserId: "u1",
-            expiresAt: new Date(Date.now() + 30_000),
-            browserVerifierHash: undefined, // overridden per test below
-          }),
-        })),
-      } as never,
-      jwt,
-      config,
-    );
-
-    const issued = await auth.issueQrChallenge("br_cairo", "hr");
-    expect(issued.cookieName).toBe(`hra_qr_v_${issued.tokenId.slice(-12)}`);
-
-    // Missing cookie -> ForbiddenException
-    await expect(
-      auth.exchangeQrChallenge(issued.tokenId, undefined),
-    ).rejects.toThrow(ForbiddenException);
-  });
-
-  it("Atomic QR reservation blocks concurrent second employee with ConflictException", async () => {
-    let tokenReserved = false;
-    const qrTokenModel = {
-      findOne: jest.fn(() => ({
-        lean: jest.fn().mockResolvedValue({
-          tokenId: "hra_in_race",
-          branchId: "br_cairo",
-          departmentId: "hr",
-          actionType: "CHECK_IN",
-          channel: "web_login",
-          status: "pending",
-          expiresAt: new Date(Date.now() + 30_000),
-        }),
-      })),
-      findOneAndUpdate: jest.fn().mockImplementation(async () => {
-        if (tokenReserved) return null;
-        tokenReserved = true;
-        return { tokenId: "hra_in_race", status: "processing" };
-      }),
-      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
-    } as never;
-
-    const logModel = {
-      findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
-      findOneAndUpdate: jest.fn(() => ({
-        lean: jest.fn().mockResolvedValue({
-          outcome: "accepted_on_time",
-          lateMinutes: 0,
-        }),
-      })),
-    } as never;
-
-    const branchModel = {
-      findOne: jest.fn(() => ({
-        lean: jest.fn().mockResolvedValue({
-          branchId: "br_cairo",
-          timezone: "Africa/Cairo",
-          type: "virtual",
-          lat: 30.06896,
-          lng: 31.35229,
-          radiusMeters: 150,
-        }),
-      })),
-    } as never;
-
-    const deptModel = {
-      findOne: jest.fn(() => ({
-        lean: jest.fn().mockResolvedValue({
-          departmentId: "hr",
-          shiftStartHHmm: "00:00",
-          shiftEndHHmm: "23:59",
-          earlyCheckInMinutes: 0,
-          graceMinutes: 1440,
-          qrCheckInCutoffMinutes: 1440,
-        }),
-      })),
-    } as never;
-
-    const service = new AttendanceService(
-      qrTokenModel,
-      logModel,
-      branchModel,
-      deptModel,
-    );
-
-    const userA = {
-      userId: "uA",
-      email: "a@hra.academy",
-      fullName: "Emp A",
-      code: "EMP-1",
-      roleId: "hr",
-      branchId: "br_cairo",
-      departmentId: "hr",
-      workMode: "remote" as const,
-      dashboardRoute: "/admin/people/dashboard",
-      permissions: [],
-      attendanceRequired: true,
-      aud: "mobile_attendance" as const,
-    };
-    const userB = { ...userA, userId: "uB", email: "b@hra.academy" };
-
-    const dto = {
-      tokenId: "hra_in_race",
-      lat: 30.06896,
-      lng: 31.35229,
-      accuracyMeters: 15,
-      isMockSuspected: false,
-    };
-
-    const resA = await service.checkIn(userA, dto);
-    expect(resA.ok).toBe(true);
-    expect(resA.webLoginAuthorized).toBe(true);
-
-    await expect(service.checkIn(userB, dto)).rejects.toThrow(
-      ConflictException,
-    );
-  });
-
-  it("Processing fencing token (processingLeaseId) blocks stale attempt from overwriting newer reservation", async () => {
-    const qrTokenModel = {
-      findOne: jest.fn(() => ({
-        lean: jest.fn().mockResolvedValue({
-          tokenId: "hra_in_fenced",
-          branchId: "br_cairo",
-          departmentId: "hr",
-          actionType: "CHECK_IN",
-          channel: "web_login",
-          status: "pending",
-          expiresAt: new Date(Date.now() + 30_000),
-        }),
-      })),
-      findOneAndUpdate: jest.fn().mockResolvedValue({
-        tokenId: "hra_in_fenced",
-        status: "processing",
-      }),
-      // Simulate a newer process having taken over with a different processingLeaseId
-      updateOne: jest.fn().mockResolvedValue({ matchedCount: 0 }),
-    } as never;
-
-    const logModel = {
-      findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
-      findOneAndUpdate: jest.fn(() => ({
-        lean: jest.fn().mockResolvedValue({ outcome: "accepted_on_time", lateMinutes: 0 }),
-      })),
-    } as never;
-
-    const branchModel = {
-      findOne: jest.fn(() => ({
-        lean: jest.fn().mockResolvedValue({
-          branchId: "br_cairo",
-          timezone: "Africa/Cairo",
-          type: "virtual",
-          lat: 30.06896,
-          lng: 31.35229,
-          radiusMeters: 150,
-        }),
-      })),
-    } as never;
-
-    const deptModel = {
-      findOne: jest.fn(() => ({
-        lean: jest.fn().mockResolvedValue({
-          departmentId: "hr",
-          shiftStartHHmm: "00:00",
-          shiftEndHHmm: "23:59",
-          earlyCheckInMinutes: 0,
-          graceMinutes: 1440,
-          qrCheckInCutoffMinutes: 1440,
-        }),
-      })),
-    } as never;
-
-    const service = new AttendanceService(qrTokenModel, logModel, branchModel, deptModel);
-    const user = {
-      userId: "uA",
-      email: "a@hra.academy",
-      fullName: "Emp A",
-      code: "EMP-1",
-      roleId: "hr",
-      branchId: "br_cairo",
-      departmentId: "hr",
-      workMode: "remote" as const,
-      dashboardRoute: "/admin/people/dashboard",
-      permissions: [],
-      attendanceRequired: true,
-      aud: "mobile_attendance" as const,
-    };
-
-    await expect(
-      service.checkIn(user, {
-        tokenId: "hra_in_fenced",
-        lat: 30.06896,
-        lng: 31.35229,
-        accuracyMeters: 15,
-        isMockSuspected: false,
-      }),
-    ).rejects.toThrow(ConflictException);
-  });
-
-  it("Exchange concurrency during exchanged state prevents parallel token issuance and recovers expired exchanging lock", async () => {
-    const config = {
-      get: jest.fn((k: string) =>
-        k === "JWT_ACCESS_SECRET" ? "test_a" : k === "JWT_REFRESH_SECRET" ? "test_r" : undefined,
-      ),
-      getOrThrow: jest.fn((k: string) =>
-        k === "JWT_ACCESS_SECRET" ? "test_a" : "test_r",
-      ),
-    } as never;
-    const jwt = new JwtService({});
-
-    const { createHash } = await import("crypto");
-    const verifier = "browser_verifier_test";
-    const verifierHash = createHash("sha256").update(verifier).digest("hex");
-
-    const userDoc = {
+  it("Employee login verifies branchId and departmentId membership", async () => {
+    const hash = await bcrypt.hash("Staff@2026", 10);
+    const doc = {
       _id: "u1",
-      email: "hr@hra.academy",
-      fullName: "HR",
+      email: "sara@hra.academy",
       code: "EMP-1001",
+      passwordHash: hash,
+      fullName: "Sara",
       roleId: "hr",
       branchId: "br_cairo",
       departmentId: "hr",
       workMode: "office",
       dashboardRoute: "/admin/people/dashboard",
-      permissions: ["people.dashboard.view"],
+      permissions: [],
       isActive: true,
       attendanceRequired: true,
-      webRefreshTokenHash: null as string | null,
-      mobileRefreshTokenHash: null as string | null,
-      refreshTokenHash: null as string | null,
+      refreshTokenHash: null,
+      webRefreshTokenHash: null,
+      mobileRefreshTokenHash: null,
       save: jest.fn().mockResolvedValue(undefined),
     };
 
-    let currentToken: {
-      tokenId: string;
-      channel: string;
-      status: string;
-      browserVerifierHash: string;
-      authorizedUserId: string;
-      expiresAt: Date;
-      exchangeLockUntil: Date | null;
-      exchangeLeaseId: string | null;
-      exchangeGraceUntil: Date | null;
-    } = {
-      tokenId: "hra_in_ex_test",
-      channel: "web_login",
-      status: "exchanged",
-      browserVerifierHash: verifierHash,
-      authorizedUserId: "u1",
-      expiresAt: new Date(Date.now() + 60_000),
-      exchangeLockUntil: null,
-      exchangeLeaseId: null,
-      exchangeGraceUntil: new Date(Date.now() + 15_000),
-    };
-
-    const qrTokenModel = {
-      findOne: jest.fn(() => ({
-        lean: jest.fn().mockImplementation(async () => ({ ...currentToken })),
-      })),
-      findOneAndUpdate: jest.fn().mockImplementation(async (filter: Record<string, unknown>, update: { $set: Partial<typeof currentToken> }) => {
-        const now = new Date();
-        const isExpiredExchanging =
-          currentToken.status === "exchanging" &&
-          currentToken.exchangeLockUntil !== null &&
-          currentToken.exchangeLockUntil < now;
-        const isValidExchanged =
-          currentToken.status === "exchanged" &&
-          currentToken.exchangeGraceUntil !== null &&
-          currentToken.exchangeGraceUntil > now;
-        if (
-          currentToken.tokenId !== filter.tokenId ||
-          currentToken.browserVerifierHash !== filter.browserVerifierHash ||
-          !(currentToken.status === "authorized" || isValidExchanged || isExpiredExchanging)
-        ) {
-          return null;
-        }
-        currentToken = { ...currentToken, ...update.$set };
-        return { ...currentToken };
-      }),
-      updateOne: jest.fn().mockImplementation(async (filter: Record<string, unknown>, update: { $set: Partial<typeof currentToken> }) => {
-        if (
-          filter.exchangeLeaseId &&
-          currentToken.exchangeLeaseId !== filter.exchangeLeaseId
-        ) {
-          return { matchedCount: 0 };
-        }
-        currentToken = { ...currentToken, ...update.$set };
-        return { matchedCount: 1 };
-      }),
-    } as never;
-
     const userModel = {
-      findById: jest.fn(() => ({
-        exec: jest.fn().mockResolvedValue(userDoc),
+      findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(doc) })),
+    } as never;
+    const branchModel = {
+      findOne: jest.fn(() => ({
+        lean: jest.fn().mockResolvedValue({
+          branchId: "br_cairo",
+          type: "physical",
+          timezone: "Africa/Cairo",
+          lat: 30.06896,
+          lng: 31.35229,
+          radiusMeters: 150,
+          allowedIps: ["197.55.120.42"],
+        }),
       })),
     } as never;
+    const deptModel = {
+      findOne: jest.fn(() => ({
+        lean: jest.fn().mockResolvedValue({
+          departmentId: "hr",
+          shiftStartHHmm: "00:00",
+          shiftEndHHmm: "23:59",
+          graceMinutes: 1440,
+        }),
+      })),
+    } as never;
+    const logModel = {
+      findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null), exec: jest.fn().mockResolvedValue(null) })),
+      create: jest.fn().mockResolvedValue({}),
+    } as never;
+    const auth = new AuthService(userModel, branchModel, deptModel, logModel, jwt, config);
 
-    const auth = new AuthService(userModel, qrTokenModel, jwt, config);
+    await expect(
+      auth.login("sara@hra.academy", "Staff@2026", "br_alex", "hr", "197.55.120.42", 30.06896, 31.35229),
+    ).rejects.toThrow(ForbiddenException);
 
-    // Simulate concurrent retries while in "exchanged" state
-    const [r1, r2] = await Promise.all([
-      auth.exchangeQrChallenge("hra_in_ex_test", verifier),
-      auth.exchangeQrChallenge("hra_in_ex_test", verifier),
-    ]);
-    const statuses = [r1.status, r2.status].sort();
-    expect(statuses).toEqual(["authorized", "pending"]);
+    await expect(
+      auth.login("sara@hra.academy", "Staff@2026", "br_cairo", "finance", "197.55.120.42", 30.06896, 31.35229),
+    ).rejects.toThrow(ForbiddenException);
 
-    // Simulate crash during "exchanging" with expired lock -> must recover atomically
-    currentToken = {
-      ...currentToken,
-      status: "exchanging",
-      exchangeLockUntil: new Date(Date.now() - 5_000),
-      exchangeLeaseId: "crashed_lease",
-    };
-    const recovered = await auth.exchangeQrChallenge("hra_in_ex_test", verifier);
-    expect(recovered.status).toBe("authorized");
-    expect(currentToken.status).toBe("exchanged");
+    await expect(
+      auth.login("sara@hra.academy", "Staff@2026", "br_cairo", "hr", "10.0.0.99", 30.06896, 31.35229),
+    ).rejects.toThrow(ForbiddenException);
+
+    // Outside GPS radius -> rejected even with valid office IP
+    await expect(
+      auth.login("sara@hra.academy", "Staff@2026", "br_cairo", "hr", "197.55.120.42", 30.5, 31.5),
+    ).rejects.toThrow(ForbiddenException);
+
+    const ok = await auth.login("EMP-1001", "Staff@2026", "br_cairo", "hr", "197.55.120.42", 30.06896, 31.35229);
+    expect(ok.accessToken).toBeTruthy();
   });
 });

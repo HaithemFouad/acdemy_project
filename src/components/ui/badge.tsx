@@ -10,9 +10,9 @@ export type BadgeVariant =
   | "danger";
 
 const BADGE_VARIANTS: Record<BadgeVariant, string> = {
-  default: "bg-surface-muted text-text-secondary border-border-default",
-  primary: "bg-primary-soft text-primary border-primary-border",
-  secondary: "bg-secondary-soft text-secondary border-secondary-border",
+  default: "bg-surface-muted text-text-secondary border-border-subtle",
+  primary: "bg-[rgba(139,92,246,0.15)] text-[color:var(--accent-text)] border-[rgba(139,92,246,0.38)]",
+  secondary: "bg-[rgba(45,212,191,0.15)] text-[color:var(--teal-text)] border-[rgba(45,212,191,0.38)]",
   success: "bg-success-soft text-success border-success/35",
   warning: "bg-warning-soft text-warning border-warning/35",
   danger: "bg-danger-soft text-danger border-danger/35",

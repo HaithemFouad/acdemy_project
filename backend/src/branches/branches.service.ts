@@ -45,6 +45,7 @@ export class BranchesService {
       lng: b.lng,
       radiusMeters: b.radiusMeters,
       timezone: b.timezone ?? "Africa/Cairo",
+      allowedIps: b.allowedIps ?? [],
       departmentsCount: deptCounts.get(b.branchId) ?? 0,
       employeesCount: empCounts.get(b.branchId) ?? 0,
     }));
@@ -60,6 +61,7 @@ export class BranchesService {
       lng: dto.lng,
       radiusMeters: dto.type === "virtual" ? 0 : dto.radiusMeters,
       timezone: dto.timezone?.trim() || "Africa/Cairo",
+      allowedIps: (dto.allowedIps ?? []).map((ip) => ip.trim()).filter(Boolean),
     });
 
     return {
@@ -71,6 +73,7 @@ export class BranchesService {
       lng: created.lng,
       radiusMeters: created.radiusMeters,
       timezone: created.timezone,
+      allowedIps: created.allowedIps ?? [],
       departmentsCount: 0,
       employeesCount: 0,
     };
@@ -88,6 +91,13 @@ export class BranchesService {
             lng: dto.lng,
             radiusMeters: dto.type === "virtual" ? 0 : dto.radiusMeters,
             timezone: dto.timezone?.trim() || "Africa/Cairo",
+            ...(dto.allowedIps !== undefined
+              ? {
+                  allowedIps: dto.allowedIps
+                    .map((ip) => ip.trim())
+                    .filter(Boolean),
+                }
+              : {}),
           },
         },
         { new: true },
@@ -107,6 +117,7 @@ export class BranchesService {
       lng: updated.lng,
       radiusMeters: updated.radiusMeters,
       timezone: updated.timezone,
+      allowedIps: updated.allowedIps ?? [],
     };
   }
 

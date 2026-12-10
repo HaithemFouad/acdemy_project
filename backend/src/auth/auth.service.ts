@@ -7,9 +7,13 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { InjectModel } from "@nestjs/mongoose";
 import * as bcrypt from "bcryptjs";
-import { createHash, randomBytes } from "crypto";
 import { Model } from "mongoose";
-import { QrToken, QrTokenDocument } from "../schemas/qr-token.schema";
+import {
+  AttendanceLog,
+  AttendanceLogDocument,
+} from "../schemas/attendance-log.schema";
+import { Branch, BranchDocument } from "../schemas/branch.schema";
+import { Department, DepartmentDocument } from "../schemas/department.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import type { TokenAudience } from "./audience.guard";
 import type { JwtPayload } from "./jwt.strategy";
@@ -18,16 +22,31 @@ import type { JwtPayload } from "./jwt.strategy";
 export class AuthService {
   constructor(
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
-    @InjectModel(QrToken.name)
-    private readonly qrTokenModel: Model<QrTokenDocument>,
+    @InjectModel(Branch.name)
+    private readonly branchModel: Model<BranchDocument>,
+    @InjectModel(Department.name)
+    private readonly deptModel: Model<DepartmentDocument>,
+    @InjectModel(AttendanceLog.name)
+    private readonly logModel: Model<AttendanceLogDocument>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
   ) {}
 
-  async login(email: string, password: string) {
-    const user = await this.userModel
-      .findOne({ email: email.trim().toLowerCase() })
-      .exec();
+  async login(
+    emailOrCode: string,
+    password: string,
+    branchId?: string,
+    departmentId?: string,
+    clientIp?: string,
+    lat?: number,
+    lng?: number,
+  ) {
+    const raw = emailOrCode.trim();
+    const query = raw.includes("@")
+      ? { email: raw.toLowerCase() }
+      : { code: raw.toUpperCase() };
+
+    const user = await this.userModel.findOne(query).exec();
 
     if (!user || !user.isActive) {
       throw new UnauthorizedException("بيانات الدخول غير صحيحة.");
@@ -38,11 +57,126 @@ export class AuthService {
       throw new UnauthorizedException("بيانات الدخول غير صحيحة.");
     }
 
+    if (user.roleId !== "ceo") {
+      if (branchId && branchId.trim() && user.branchId !== branchId.trim()) {
+        throw new ForbiddenException(
+          "أنت غير مسجل في هذا الفرع. يرجى اختيار الفرع الصحيح الخاص بك.",
+        );
+      }
+      if (
+        departmentId &&
+        departmentId.trim() &&
+        user.departmentId !== departmentId.trim()
+      ) {
+        throw new ForbiddenException(
+          "أنت غير مسجل في هذا القسم. يرجى اختيار القسم الصحيح الخاص بك.",
+        );
+      }
+
+      const [branch, dept] = await Promise.all([
+        this.branchModel.findOne({ branchId: user.branchId }).lean(),
+        this.deptModel.findOne({ departmentId: user.departmentId }).lean(),
+      ]);
+
+      let distanceMeters = 0;
+
+      if (user.workMode === "office" && branch && branch.type === "physical") {
+        const allowedIps = (branch.allowedIps ?? [])
+          .map((ip) => ip.trim())
+          .filter(Boolean);
+
+        if (allowedIps.length > 0) {
+          const normalizedIp = (clientIp ?? "").trim();
+          const ipAllowed =
+            Boolean(normalizedIp) &&
+            allowedIps.some((pattern) =>
+              pattern.endsWith("*")
+                ? normalizedIp.startsWith(pattern.slice(0, -1))
+                : normalizedIp === pattern,
+            );
+
+          if (!ipAllowed) {
+            throw new ForbiddenException(
+              "لا يمكنك تسجيل الدخول من خارج شبكة الفرع (عنوان الشبكة الحالي غير مصرح به لهذا الفرع).",
+            );
+          }
+        }
+
+        if (lat === undefined || lng === undefined) {
+          throw new ForbiddenException(
+            "يرجى تفعيل صلاحية الموقع الجغرافي في المتصفح لتسجيل الدخول من مقر الفرع.",
+          );
+        }
+
+        distanceMeters = this.haversineMeters(
+          lat,
+          lng,
+          branch.lat,
+          branch.lng,
+        );
+        if (distanceMeters > branch.radiusMeters) {
+          throw new ForbiddenException(
+            `أنت خارج نطاق الموقع الجغرافي للفرع (${distanceMeters}م من أصل ${branch.radiusMeters}م المسموح بها).`,
+          );
+        }
+      }
+
+      if (user.attendanceRequired !== false) {
+        const tz = branch?.timezone ?? "Africa/Cairo";
+        const { dateKey, minutesNow } = this.getBranchTimeInfo(tz);
+        const shiftStart = this.parseHHmm(dept?.shiftStartHHmm ?? "11:00");
+        const graceMinutes = dept?.graceMinutes ?? 10;
+        const cutoff = shiftStart + graceMinutes;
+
+        const existingLog = await this.logModel
+          .findOne({ employeeId: String(user._id), dateKey })
+          .lean();
+
+        if (!existingLog) {
+          if (minutesNow > cutoff) {
+            throw new ForbiddenException(
+              `انتهت فترة السماح لتسجيل الدخول اليوم (آخر موعد ${this.formatMinutesHHmm(cutoff)}). يرجى التواصل مع الموارد البشرية.`,
+            );
+          }
+
+          const lateMinutes = Math.max(0, minutesNow - shiftStart);
+          await this.logModel.create({
+            employeeId: String(user._id),
+            employeeCode: user.code,
+            employeeName: user.fullName,
+            branchId: user.branchId,
+            departmentId: user.departmentId,
+            dateKey,
+            checkInAt: new Date(),
+            lateMinutes,
+            checkInDistanceMeters: distanceMeters,
+            outcome: "accepted_on_time",
+          });
+        }
+      }
+    }
+
     const tokens = await this.issueTokenPair(user, "web_admin");
     return {
       ...tokens,
       user: this.sanitizeUser(user),
     };
+  }
+
+  private haversineMeters(
+    lat1: number,
+    lng1: number,
+    lat2: number,
+    lng2: number,
+  ): number {
+    const R = 6371000;
+    const toRad = (d: number) => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
   }
 
   async mobileLogin(employeeCodeOrEmail: string, password: string) {
@@ -116,6 +250,32 @@ export class AuthService {
   }
 
   async logoutWeb(userId: string) {
+    const user = await this.userModel.findById(userId).exec();
+    if (user && user.roleId !== "ceo" && user.attendanceRequired !== false) {
+      const [branch, dept] = await Promise.all([
+        this.branchModel.findOne({ branchId: user.branchId }).lean(),
+        this.deptModel.findOne({ departmentId: user.departmentId }).lean(),
+      ]);
+      const tz = branch?.timezone ?? "Africa/Cairo";
+      const { dateKey, minutesNow } = this.getBranchTimeInfo(tz);
+      const shiftEndHHmm = dept?.shiftEndHHmm ?? "20:00";
+      const shiftEnd = this.parseHHmm(shiftEndHHmm);
+
+      if (minutesNow < shiftEnd) {
+        throw new ForbiddenException(
+          `لا يمكنك تسجيل الخروج قبل انتهاء موعد الشفت الساعة ${shiftEndHHmm}.`,
+        );
+      }
+
+      const todayLog = await this.logModel
+        .findOne({ employeeId: String(user._id), dateKey })
+        .exec();
+      if (todayLog && !todayLog.checkOutAt) {
+        todayLog.checkOutAt = new Date();
+        await todayLog.save();
+      }
+    }
+
     await this.userModel.updateOne(
       { _id: userId },
       { $set: { webRefreshTokenHash: null, refreshTokenHash: null } },
@@ -123,147 +283,38 @@ export class AuthService {
     return { ok: true };
   }
 
-  async issueQrChallenge(branchId: string, departmentId: string) {
-    const tokenId = `hra_in_${randomBytes(12).toString("hex")}`;
-    const browserVerifier = randomBytes(32).toString("hex");
-    const browserVerifierHash = this.sha256(browserVerifier);
-    const issuedAt = new Date();
-    const expiresAt = new Date(issuedAt.getTime() + 24 * 60 * 60 * 1000);
-
-    await this.qrTokenModel.create({
-      tokenId,
-      branchId,
-      departmentId,
-      actionType: "CHECK_IN",
-      channel: "web_login",
-      status: "pending",
-      browserVerifierHash,
-      expiresAt,
-      consumedByEmployeeIds: [],
-    });
-
-    return {
-      tokenId,
-      browserVerifier,
-      cookieName: this.qrCookieName(tokenId),
-      issuedAt: issuedAt.toISOString(),
-      expiresAt: expiresAt.toISOString(),
-    };
+  private parseHHmm(hhmm: string): number {
+    const [h, m] = hhmm.split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
   }
 
-  async exchangeQrChallenge(tokenId: string, browserVerifier: string | undefined) {
-    if (!browserVerifier) {
-      throw new ForbiddenException("معرف المتصفح غير موجود.");
-    }
+  private formatMinutesHHmm(totalMinutes: number): string {
+    const h = Math.floor(totalMinutes / 60) % 24;
+    const m = totalMinutes % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
 
-    const verifierHash = this.sha256(browserVerifier);
+  private getBranchTimeInfo(timezone: string): {
+    dateKey: string;
+    minutesNow: number;
+  } {
     const now = new Date();
-    const token = await this.qrTokenModel.findOne({ tokenId }).lean();
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(now);
 
-    if (!token || token.channel !== "web_login") {
-      return { status: "expired" as const };
-    }
-
-    if (token.browserVerifierHash !== verifierHash) {
-      throw new ForbiddenException("هذا المتصفح غير مخوّل لاستلام هذه الجلسة.");
-    }
-
-    if (new Date() > new Date(token.expiresAt) && token.status !== "exchanged") {
-      return { status: "expired" as const };
-    }
-
-    if (token.status === "pending" || token.status === "processing") {
-      return { status: "pending" as const };
-    }
-
-    if (token.status === "consumed") {
-      return { status: "expired" as const };
-    }
-
-    if (token.status === "exchanging") {
-      if (token.exchangeLockUntil && new Date(token.exchangeLockUntil) > now) {
-        return { status: "pending" as const };
-      }
-    }
-
-    if (
-      token.status === "exchanged" &&
-      (!token.exchangeGraceUntil || new Date(token.exchangeGraceUntil) <= now)
-    ) {
-      await this.qrTokenModel.updateOne(
-        { tokenId, status: "exchanged" },
-        { $set: { status: "consumed", exchangeLockUntil: null, exchangeLeaseId: null } },
-      );
-      return { status: "expired" as const };
-    }
-
-    // Atomic transition -> exchanging (prevents concurrent double-exchange & concurrent grace retries,
-    // and recovers expired exchanging locks after crash)
-    const exchangeLeaseId = randomBytes(12).toString("hex");
-    const locked = await this.qrTokenModel.findOneAndUpdate(
-      {
-        tokenId,
-        browserVerifierHash: verifierHash,
-        $or: [
-          { status: "authorized" },
-          { status: "exchanged", exchangeGraceUntil: { $gt: now } },
-          { status: "exchanging", exchangeLockUntil: { $lt: now } },
-        ],
-      },
-      {
-        $set: {
-          status: "exchanging",
-          exchangeLockUntil: new Date(now.getTime() + 2_000),
-          exchangeLeaseId,
-        },
-      },
-      { new: true },
-    );
-
-    if (!locked) {
-      return { status: "pending" as const };
-    }
-
-    if (!locked.authorizedUserId) {
-      return { status: "expired" as const };
-    }
-
-    const user = await this.userModel.findById(locked.authorizedUserId).exec();
-    if (!user || !user.isActive) {
-      return { status: "expired" as const };
-    }
-
-    const tokens = await this.issueTokenPair(user, "web_admin");
-    const graceUntil =
-      locked.exchangeGraceUntil && new Date(locked.exchangeGraceUntil) > now
-        ? locked.exchangeGraceUntil
-        : new Date(Date.now() + 15_000);
-
-    await this.qrTokenModel.updateOne(
-      { tokenId, status: "exchanging", exchangeLeaseId },
-      {
-        $set: {
-          status: "exchanged",
-          exchangeLockUntil: null,
-          exchangeLeaseId: null,
-          exchangeGraceUntil: graceUntil,
-        },
-      },
-    );
-
-    return {
-      status: "authorized" as const,
-      ...tokens,
-      user: this.sanitizeUser(user),
-    };
-  }
-
-  qrCookieName(tokenId: string): string {
-    return `hra_qr_v_${tokenId.slice(-12)}`;
-  }
-
-  private sha256(value: string): string {
-    return createHash("sha256").update(value).digest("hex");
+    const get = (type: string) =>
+      parts.find((p) => p.type === type)?.value ?? "00";
+    const dateKey = `${get("year")}-${get("month")}-${get("day")}`;
+    const hour = Number(get("hour")) % 24;
+    const minute = Number(get("minute"));
+    return { dateKey, minutesNow: hour * 60 + minute };
   }
 
   private async issueTokenPair(user: UserDocument, aud: TokenAudience) {

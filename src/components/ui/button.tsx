@@ -12,11 +12,11 @@ export type ButtonSize = "sm" | "md" | "lg";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-text-on-accent hover:bg-primary-hover shadow-sm border border-primary-border",
+    "bg-[image:var(--accent)] text-white hover:brightness-105 shadow-[0_8px_24px_-6px_rgba(124,77,255,0.5)] border border-primary-border",
   secondary:
     "bg-secondary-soft text-secondary hover:bg-secondary/25 border border-secondary-border",
   outline:
-    "bg-surface-elevated text-text-primary hover:bg-surface-muted border border-border-default",
+    "bg-[image:var(--glass-fill)] text-text-primary hover:border-primary-border border border-[color:var(--glass-border)]",
   ghost:
     "bg-transparent text-text-secondary hover:bg-surface-elevated hover:text-text-primary border border-transparent",
   danger:
@@ -24,9 +24,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-xs rounded-lg gap-1.5",
-  md: "h-10 px-4 text-sm rounded-xl gap-2",
-  lg: "h-11 px-5 text-base rounded-xl gap-2.5",
+  sm: "min-h-9 px-3 text-xs rounded-xl gap-1.5",
+  md: "min-h-11 px-4 text-sm rounded-[14px] gap-2",
+  lg: "min-h-12 px-5 text-base rounded-[14px] gap-2.5",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

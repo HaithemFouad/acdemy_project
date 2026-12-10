@@ -2,7 +2,12 @@ import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { MongooseModule } from "@nestjs/mongoose";
 import { PassportModule } from "@nestjs/passport";
-import { QrToken, QrTokenSchema } from "../schemas/qr-token.schema";
+import {
+  AttendanceLog,
+  AttendanceLogSchema,
+} from "../schemas/attendance-log.schema";
+import { Branch, BranchSchema } from "../schemas/branch.schema";
+import { Department, DepartmentSchema } from "../schemas/department.schema";
 import { User, UserSchema } from "../schemas/user.schema";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
@@ -14,7 +19,9 @@ import { JwtStrategy } from "./jwt.strategy";
     JwtModule.register({}),
     MongooseModule.forFeature([
       { name: User.name, schema: UserSchema },
-      { name: QrToken.name, schema: QrTokenSchema },
+      { name: Branch.name, schema: BranchSchema },
+      { name: Department.name, schema: DepartmentSchema },
+      { name: AttendanceLog.name, schema: AttendanceLogSchema },
     ]),
   ],
   controllers: [AuthController],

@@ -44,7 +44,7 @@ import {
 import { EmployeePermissionsPicker } from "@/components/admin/employee-permissions-picker";
 import { hasPermission, useAccess } from "@/lib/rbac/permission-checker";
 import { hrApiFetch, type ApiEmployee } from "@/services/hr-api";
-import { MODE_LABEL, STATUS_LABEL, type EmployeeStatus, type WorkMode } from "../data";
+import { MODE_LABEL, ROLES, STATUS_LABEL, type EmployeeStatus, type RoleCode, type WorkMode } from "../data";
 import type {
   AttendanceRecord,
   EmployeeDocument,
@@ -86,7 +86,14 @@ export function EmployeeProfileView({
   const [profile, setProfile] = useState<EmployeeProfileData>(initialProfile);
   const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab);
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
-  const [activeModal, setActiveModal] = useState<"edit" | "documents" | null>(initialModal);
+  const [activeModal, setActiveModal] = useState<"edit" | "documents" | "permissions" | null>(initialModal);
+  const [permRole, setPermRole] = useState<RoleCode>(
+    initialProfile.employee.roles[0] ?? "assist",
+  );
+  const [permDraft, setPermDraft] = useState<string[]>(
+    initialProfile.employee.permissions ?? [],
+  );
+  const [permSaving, setPermSaving] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -212,6 +219,50 @@ export function EmployeeProfileView({
     showNotice(`جارٍ تنزيل «${doc.title}» (${doc.size}) — معاينة تجريبية`);
   };
 
+  const openPermissionsModal = () => {
+    setPermRole(profile.employee.roles[0] ?? "assist");
+    setPermDraft(profile.employee.permissions ?? []);
+    setActiveModal("permissions");
+  };
+
+  const handleSavePermissions = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPermSaving(true);
+    try {
+      const res = await hrApiFetch<{ employee: ApiEmployee }>(
+        `/employees/${profile.employee.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            roleId: permRole,
+            permissions: permDraft,
+          }),
+        },
+      );
+      const updated = res.employee;
+      const nextRole = (updated.roleId as RoleCode) || permRole;
+      const nextPerms = updated.permissions ?? permDraft;
+      setProfile((prev) => ({
+        ...prev,
+        employee: {
+          ...prev.employee,
+          roles: [nextRole],
+          permissions: nextPerms,
+        },
+        roleBadgeLabel: ROLES[nextRole] ?? prev.roleBadgeLabel,
+      }));
+      setEditDraft((prev) => ({ ...prev, permissions: nextPerms }));
+      setActiveModal(null);
+      showNotice("تم حفظ صلاحيات الموظف بنجاح.");
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : "تعذر حفظ الصلاحيات.",
+      );
+    } finally {
+      setPermSaving(false);
+    }
+  };
+
   const { employee } = profile;
 
   return (
@@ -315,6 +366,18 @@ export function EmployeeProfileView({
               <FolderOpen size={20} className="text-hr-primary" />
               <span>المستندات</span>
             </button>
+
+            {/* Permissions Button */}
+            {canEdit && !employee.roles.includes("ceo") && (
+              <button
+                type="button"
+                onClick={openPermissionsModal}
+                className="inline-flex items-center gap-2 rounded-xl border border-hr-primary/25 bg-hr-primary/10 px-4 py-2.5 text-label-lg font-semibold text-hr-primary transition-colors hover:bg-hr-primary/15 cursor-pointer"
+              >
+                <ShieldCheck size={18} />
+                <span>الصلاحيات</span>
+              </button>
+            )}
 
             {/* Primary CTA: Edit Data */}
             {canEdit && (
@@ -865,6 +928,94 @@ export function EmployeeProfileView({
                 className="rounded-xl bg-gradient-to-r from-hr-primary-container to-hr-secondary px-5 py-2 text-label-lg font-bold text-hr-on-primary shadow-md hover:opacity-95"
               >
                 حفظ التغييرات
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL: EMPLOYEE PERMISSIONS */}
+      {activeModal === "permissions" && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="صلاحيات الموظف"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => !permSaving && setActiveModal(null)}
+        >
+          <form
+            onSubmit={handleSavePermissions}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-hr-surface-container-lowest shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-border-subtle px-6 py-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-hr-primary/10 text-hr-primary">
+                  <ShieldCheck size={18} />
+                </span>
+                <div>
+                  <h3 className="text-headline-sm font-bold text-hr-on-surface">
+                    صلاحيات الموظف والأقسام
+                  </h3>
+                  <p className="text-xs text-hr-on-surface-variant">
+                    {employee.name} • {profile.departmentDisplay}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={permSaving}
+                onClick={() => setActiveModal(null)}
+                aria-label="إغلاق"
+                className="rounded-lg p-1 text-hr-on-surface-variant hover:bg-hr-surface-container"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-4 overflow-y-auto p-6">
+              <div>
+                <label className="mb-1.5 block text-label-md font-bold text-hr-on-surface">
+                  الدور داخل النظام
+                </label>
+                <select
+                  value={permRole}
+                  onChange={(e) => setPermRole(e.target.value as RoleCode)}
+                  className="h-11 w-full rounded-xl border border-border-default bg-hr-surface-container-low px-3 text-body-md text-hr-on-surface focus:outline-none focus:ring-2 focus:ring-hr-primary/25"
+                >
+                  {(Object.entries(ROLES) as [RoleCode, string][])
+                    .filter(([k]) => k !== "ceo")
+                    .map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <EmployeePermissionsPicker
+                roleId={permRole}
+                value={permDraft}
+                onChange={setPermDraft}
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-border-subtle bg-hr-surface-container-low/40 px-6 py-4">
+              <button
+                type="button"
+                disabled={permSaving}
+                onClick={() => setActiveModal(null)}
+                className="rounded-xl bg-hr-surface-container px-4 py-2 text-label-lg text-hr-on-surface hover:bg-hr-surface-container-high"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={permSaving}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-hr-primary-container to-hr-secondary px-5 py-2 text-label-lg font-bold text-hr-on-primary shadow-md hover:opacity-95 disabled:opacity-60"
+              >
+                <ShieldCheck size={17} />
+                <span>{permSaving ? "جارٍ الحفظ..." : "حفظ الصلاحيات"}</span>
               </button>
             </div>
           </form>

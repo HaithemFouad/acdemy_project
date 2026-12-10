@@ -97,13 +97,13 @@ export default function AdminOverviewPage() {
   return (
     <div className="space-y-6">
       {/* Phase 0 Hero Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-primary-border bg-surface shadow-[var(--hra-shadow-elevated)]">
+      <section className="glass relative overflow-hidden">
         <div
-          className="h-1.5 w-full"
+          className="h-1 w-full"
           style={{ backgroundImage: "var(--hra-gradient-brand)" }}
           aria-hidden="true"
         />
-        <div className="bg-linear-to-bl from-primary-soft/45 via-surface to-secondary-soft/35 p-6">
+        <div className="p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -148,7 +148,7 @@ export default function AdminOverviewPage() {
           {FOUNDATION_CONTRACTS.map((item) => {
             const Icon = item.icon;
             return (
-              <Card key={item.title}>
+              <Card key={item.title} className="glass-interactive">
                 <CardHeader>
                   <div className="grid size-10 place-items-center rounded-xl bg-primary-soft text-primary">
                     <Icon size={18} />
@@ -176,7 +176,7 @@ export default function AdminOverviewPage() {
           {CORE_MODULES.map((mod) => {
             const Icon = mod.icon;
             return (
-              <Card key={mod.key} className="transition-colors hover:border-border-default">
+              <Card key={mod.key} className="glass-interactive">
                 <CardHeader>
                   <div className="flex items-center gap-3">
                     <div className="grid size-10 place-items-center rounded-xl bg-secondary-soft text-secondary">
@@ -201,7 +201,7 @@ export default function AdminOverviewPage() {
       </section>
 
       {/* Deferred Modules Notice (ADR-005) */}
-      <Card className="border-border-default bg-surface-elevated/60">
+      <Card>
         <CardHeader>
           <div className="space-y-1">
             <CardTitle>

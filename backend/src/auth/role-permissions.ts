@@ -6,7 +6,7 @@ export const ROLE_DASHBOARDS: Record<string, string> = {
   technical: "/admin/academics/dashboard",
   accountant: "/admin/finance/dashboard",
   cs: "/admin/customer-service/dashboard",
-  assist: "/admin/people/attendance",
+  assist: "/admin/workspace/daily-report",
 };
 
 export const HR_ALL_PERMISSIONS: string[] = [
@@ -114,5 +114,5 @@ export function resolveDashboardRoute(
       return route;
     }
   }
-  return ROLE_DASHBOARDS[roleId] ?? "/admin/people/attendance";
+  return ROLE_DASHBOARDS[roleId] ?? "/admin/workspace/daily-report";
 }

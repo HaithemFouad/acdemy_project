@@ -12,6 +12,7 @@ import {
   Plus,
   Trash2,
   Users,
+  Wifi,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { saveBranches, useBranchesStore } from "@/services/branches-store";
@@ -29,6 +30,8 @@ export default function BranchesPage() {
   const [lng, setLng] = useState("31.35229");
   const [radiusMeters, setRadiusMeters] = useState("150");
   const [timezone, setTimezone] = useState("Africa/Cairo");
+  const [allowedIpsText, setAllowedIpsText] = useState("");
+  const [capturingIp, setCapturingIp] = useState(false);
   const [mapsUrl, setMapsUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -68,6 +71,7 @@ export default function BranchesPage() {
     setLng("31.35229");
     setRadiusMeters("150");
     setTimezone("Africa/Cairo");
+    setAllowedIpsText("");
     setMapsUrl("");
     setError(null);
   };
@@ -80,6 +84,7 @@ export default function BranchesPage() {
     setLng(String(branch.lng));
     setRadiusMeters(String(branch.radiusMeters));
     setTimezone(branch.timezone || "Africa/Cairo");
+    setAllowedIpsText((branch.allowedIps ?? []).join(", "));
     setMapsUrl("");
     setError(null);
     setNotice(null);
@@ -137,6 +142,10 @@ export default function BranchesPage() {
         lng: parsedLng,
         radiusMeters: parsedRadius,
         timezone: timezone.trim() || "Africa/Cairo",
+        allowedIps: allowedIpsText
+          .split(/[\s,]+/)
+          .map((s) => s.trim())
+          .filter(Boolean),
       };
 
       const res = editingId
@@ -413,6 +422,57 @@ export default function BranchesPage() {
               className="h-10 w-full rounded-xl border border-border-default bg-hr-surface-container-low px-3 text-end text-sm text-hr-on-surface"
             />
           </label>
+
+          {type === "physical" ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-medium text-hr-on-surface-variant">
+                  عناوين IP شبكة المكتب (لأجهزة اللابتوب)
+                </label>
+                <button
+                  type="button"
+                  disabled={capturingIp}
+                  onClick={async () => {
+                    setCapturingIp(true);
+                    setError(null);
+                    try {
+                      const res = await hrApiFetch<{ ip: string }>("/branches/my-ip");
+                      if (res.ip) {
+                        const existing = allowedIpsText
+                          .split(/[\s,]+/)
+                          .map((s) => s.trim())
+                          .filter(Boolean);
+                        if (!existing.includes(res.ip)) {
+                          setAllowedIpsText([...existing, res.ip].join(", "));
+                        }
+                      }
+                    } catch {
+                      setError("تعذر قراءة IP الشبكة الحالية");
+                    } finally {
+                      setCapturingIp(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-hr-primary/10 px-2.5 py-1 text-[11px] font-semibold text-hr-primary hover:bg-hr-primary/15 cursor-pointer disabled:opacity-50"
+                >
+                  <Wifi size={12} />
+                  <span>
+                    {capturingIp ? "جارٍ الالتقاط..." : "التقاط IP الشبكة الحالية"}
+                  </span>
+                </button>
+              </div>
+              <input
+                type="text"
+                value={allowedIpsText}
+                onChange={(e) => setAllowedIpsText(e.target.value)}
+                placeholder="مثال: 197.55.120.42"
+                dir="ltr"
+                className="h-10 w-full rounded-xl border border-border-default bg-hr-surface-container-low px-3 text-end text-sm text-hr-on-surface"
+              />
+              <p className="text-[11px] text-hr-on-surface-variant">
+                عند تحديد IP شبكة الفرع، يُسمح لموظفي المقر بتسجيل الدخول فقط من داخل هذه الشبكة.
+              </p>
+            </div>
+          ) : null}
 
           {error ? (
             <div className="rounded-xl bg-hr-error-container px-3 py-2.5 text-xs font-medium text-hr-error">

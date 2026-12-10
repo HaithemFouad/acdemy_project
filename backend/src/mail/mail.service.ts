@@ -29,11 +29,11 @@ export class MailService {
   async sendOnboardingEmail(input: OnboardingEmailInput): Promise<{
     sent: boolean;
     reason?: string;
-    appDownloadUrl: string;
+    portalUrl: string;
   }> {
-    const appDownloadUrl = this.config.get<string>(
-      "ATTENDANCE_APP_DOWNLOAD_URL",
-      "https://haithem.tech/apps/hra-attendance.apk",
+    const portalUrl = this.config.get<string>(
+      "WEB_PORTAL_URL",
+      "https://haithem.tech/admin/login",
     );
     const user = this.config.get<string>("SMTP_USER", "").trim();
     const pass = this.config.get<string>("SMTP_PASS", "").trim();
@@ -42,7 +42,7 @@ export class MailService {
       this.logger.warn(
         `SMTP_USER/SMTP_PASS not set in .env — skipped email to ${input.toEmail}`,
       );
-      return { sent: false, reason: "SMTP_NOT_CONFIGURED", appDownloadUrl };
+      return { sent: false, reason: "SMTP_NOT_CONFIGURED", portalUrl };
     }
 
     const host = this.config.get<string>("SMTP_HOST", "smtp.gmail.com");
@@ -64,9 +64,9 @@ export class MailService {
     const safeDept = escapeHtml(input.departmentName);
     const safeEmail = escapeHtml(input.toEmail);
     const safePassword = escapeHtml(input.temporaryPassword);
-    const safeDownloadUrl = /^https?:\/\//i.test(appDownloadUrl)
-      ? escapeHtml(appDownloadUrl)
-      : "https://haithem.tech/apps/hra-attendance.apk";
+    const safePortalUrl = /^https?:\/\//i.test(portalUrl)
+      ? escapeHtml(portalUrl)
+      : "https://haithem.tech/admin/login";
 
     const logoCandidates = [
       path.resolve(process.cwd(), "public", "brand", "logo.png"),
@@ -77,7 +77,7 @@ export class MailService {
     await transporter.sendMail({
       from,
       to: input.toEmail,
-      subject: "بيانات حسابك في تطبيق الحضور والانصراف — أكاديمية هيومان ريزينج",
+      subject: "بيانات حسابك في بوابة الموظفين — أكاديمية هيومان ريزينج",
       attachments: logoPath
         ? [
             {
@@ -123,7 +123,7 @@ export class MailService {
                       <p style="margin:0 0 18px 0;font-size:14px;color:#334155;">
                         تم تفعيل حسابك الوظيفي بنجاح في قسم
                         <strong style="color:#0f172a;background:#eef2ff;padding:2px 8px;border-radius:6px;">${safeDept}</strong>.
-                        يمكنك استخدام البيانات التالية لتسجيل الدخول إلى تطبيق الحضور والانصراف:
+                        يمكنك استخدام البيانات التالية لتسجيل الدخول إلى بوابة الموظفين عبر الويب:
                       </p>
 
                       <!-- Credentials Card -->
@@ -142,8 +142,8 @@ export class MailService {
                       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:20px;">
                         <tr>
                           <td align="center">
-                            <a href="${safeDownloadUrl}" style="display:inline-block;background-color:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;padding:12px 28px;border-radius:10px;">
-                              تحميل تطبيق الحضور والانصراف (Android)
+                            <a href="${safePortalUrl}" style="display:inline-block;background-color:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;padding:12px 28px;border-radius:10px;">
+                              تسجيل الدخول إلى بوابة الموظفين
                             </a>
                           </td>
                         </tr>
@@ -152,7 +152,7 @@ export class MailService {
                       <p style="margin:0 0 8px 0;font-size:12px;color:#64748b;text-align:center;">
                         أو انسخ الرابط التالي مباشرة:
                         <br />
-                        <a href="${safeDownloadUrl}" dir="ltr" style="color:#2563eb;word-break:break-all;">${safeDownloadUrl}</a>
+                        <a href="${safePortalUrl}" dir="ltr" style="color:#2563eb;word-break:break-all;">${safePortalUrl}</a>
                       </p>
                     </td>
                   </tr>
@@ -175,6 +175,6 @@ export class MailService {
     });
 
     this.logger.log(`Sent onboarding email to ${input.toEmail}`);
-    return { sent: true, appDownloadUrl };
+    return { sent: true, portalUrl };
   }
 }

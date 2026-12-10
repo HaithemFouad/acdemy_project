@@ -72,6 +72,7 @@ export interface ApiBranch {
   lng: number;
   radiusMeters: number;
   timezone: string;
+  allowedIps?: string[];
   departmentsCount?: number;
   employeesCount?: number;
 }

@@ -176,7 +176,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
       section.deferred
         ? "opacity-55 cursor-not-allowed text-text-muted"
         : isHighlighted
-          ? "bg-primary text-text-on-accent shadow-[0_6px_18px_-6px_var(--hra-primary)]"
+          ? "bg-[image:var(--accent)] text-white shadow-[0_8px_24px_-6px_rgba(124,77,255,0.55)]"
           : "text-text-secondary hover:bg-surface-muted hover:text-text-primary",
     );
 
@@ -276,7 +276,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         <aside
           aria-label="القائمة الرئيسية"
           className={cn(
-            "flex h-full shrink-0 flex-col border-e border-border-default bg-surface transition-[width] duration-200 ease-out",
+            "glass flex h-full shrink-0 flex-col rounded-none transition-[width] duration-200 ease-out lg:m-4 lg:h-[calc(100vh-2rem)] lg:rounded-[24px]",
             selectedPanelSection
               ? railExpanded
                 ? "w-[72px] sm:w-[228px]"
@@ -430,7 +430,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         {selectedPanelSection ? (
           <section
             aria-label={`مسارات ${selectedPanelSection.label}`}
-            className="flex h-full w-[min(264px,calc(100vw-76px))] shrink-0 flex-col border-e border-border-default bg-surface-secondary shadow-[var(--hra-shadow-elevated)]"
+            className="glass-strong flex h-full w-[min(264px,calc(100vw-76px))] shrink-0 flex-col rounded-none lg:my-4 lg:h-[calc(100vh-2rem)] lg:rounded-[24px]"
           >
             {/* Sub-Panel Header */}
             <div className="flex h-[72px] shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4">

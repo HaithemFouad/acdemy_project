@@ -17,6 +17,13 @@ import { Breadcrumbs } from "./breadcrumbs";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 
+const BASIC_WORKSPACE_PERMISSIONS: PermissionKey[] = [
+  "workspace.daily_report.view",
+  "workspace.tasks.view",
+  "workspace.advances.view",
+  "workspace.leaves.view",
+];
+
 export function AdminShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -57,7 +64,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 allowedBranchIds: u.branchId ? [u.branchId] : [],
               },
           dataScope: isCeo || u.roleId === "hr" ? "all_in_branch" : "self_only",
-          permissions: new Set((u.permissions ?? []) as PermissionKey[]),
+          permissions: new Set([
+            ...BASIC_WORKSPACE_PERMISSIONS,
+            ...((u.permissions ?? []) as PermissionKey[]),
+          ]),
         });
       })
       .catch((err) => {
@@ -90,7 +100,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           !item.disabled &&
           (!item.requiredPermission ||
             hasPermission(accessValue, item.requiredPermission)),
-      )?.href ?? "/admin/people/attendance";
+      )?.href ?? "/admin/workspace/daily-report";
 
     const matchedItem = allItems.find(
       (item) =>
@@ -110,7 +120,26 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <AccessProvider value={accessValue}>
-      <div className="flex min-h-screen w-full bg-canvas text-text-primary">
+      <div className="relative flex min-h-screen w-full text-text-primary">
+        {/* Fixed Glassmorphism Canvas & Ambient Orbs */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-20"
+          style={{ background: "var(--bg)" }}
+        />
+        <div
+          aria-hidden="true"
+          className="ambient-orb ambient-orb-purple -top-28 -end-20 size-[440px]"
+        />
+        <div
+          aria-hidden="true"
+          className="ambient-orb ambient-orb-teal top-1/3 -start-24 size-[380px]"
+        />
+        <div
+          aria-hidden="true"
+          className="ambient-orb ambient-orb-indigo -bottom-24 end-1/4 size-[360px]"
+        />
+
         <Suspense fallback={<div className="hidden w-[228px] shrink-0 lg:block" />}>
           <Sidebar
             mobileOpen={mobileMenuOpen}
@@ -118,7 +147,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           />
         </Suspense>
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
           <Topbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
 
           <main className="flex-1 px-4 py-6 lg:px-8">
@@ -129,7 +158,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               {isAllowedForPath ? (
                 children
               ) : (
-                <div className="rounded-2xl border border-border-default bg-surface p-8 text-center shadow-sm">
+                <div className="glass p-8 text-center">
                   <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-danger-soft text-danger">
                     <ShieldAlert size={24} />
                   </div>

@@ -1,9 +1,8 @@
 import { Suspense } from "react";
-import { EMPLOYEES } from "../data";
 import { EmployeeProfileShell } from "./employee-profile-shell";
 
 export function generateStaticParams() {
-  return EMPLOYEES.map((e) => ({ id: e.id }));
+  return [{ id: "live" }];
 }
 
 function ProfileSkeleton() {

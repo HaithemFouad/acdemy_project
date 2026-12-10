@@ -4,10 +4,7 @@ import { cn } from "@/lib/utils/cn";
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn(
-        "rounded-2xl border border-border-default bg-surface p-5 shadow-[var(--hra-shadow-card)] transition-colors",
-        className,
-      )}
+      className={cn("glass p-5 transition-colors", className)}
       {...props}
     />
   );

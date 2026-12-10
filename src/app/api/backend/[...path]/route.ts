@@ -21,6 +21,10 @@ async function proxyRequest(
   if (auth) headers.set("authorization", auth);
   const cookie = req.headers.get("cookie");
   if (cookie) headers.set("cookie", cookie);
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) headers.set("x-forwarded-for", xff);
+  const realIp = req.headers.get("x-real-ip");
+  if (realIp) headers.set("x-real-ip", realIp);
 
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   const rawBody = hasBody ? await req.text() : undefined;

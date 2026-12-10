@@ -6,8 +6,10 @@ import {
   Param,
   Patch,
   Post,
+  Req,
   UseGuards,
 } from "@nestjs/common";
+import type { Request } from "express";
 import { AllowedAudiences, AudienceGuard } from "../auth/audience.guard";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { Roles, RolesGuard } from "../auth/roles.guard";
@@ -21,6 +23,26 @@ export class BranchesController {
   @Get()
   async list() {
     return { items: await this.branchesService.list() };
+  }
+
+  @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
+  @AllowedAudiences("web_admin")
+  @Roles("ceo", "hr")
+  @Get("my-ip")
+  getMyIp(@Req() req: Request) {
+    const xff = req.headers["x-forwarded-for"];
+    const firstXff = Array.isArray(xff)
+      ? xff[0]
+      : typeof xff === "string"
+        ? xff.split(",")[0]?.trim()
+        : undefined;
+    const realIp =
+      typeof req.headers["x-real-ip"] === "string"
+        ? req.headers["x-real-ip"].trim()
+        : undefined;
+    const raw = firstXff || realIp || req.ip || "";
+    const ip = raw.replace(/^::ffff:/, "");
+    return { ip };
   }
 
   @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)

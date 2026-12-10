@@ -15,8 +15,8 @@ export function Input({ className, startIcon, ...props }: InputProps) {
       ) : null}
       <input
         className={cn(
-          "h-10 w-full rounded-xl border border-border-default bg-surface-elevated px-3.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25",
-          startIcon ? "ps-9" : "",
+          "field-glass",
+          startIcon ? "ps-10" : "",
           className,
         )}
         {...props}

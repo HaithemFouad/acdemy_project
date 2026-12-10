@@ -3,7 +3,7 @@
 // HR Advance Requests view (طلبات السلف المالية) matching the reference HTML & visual screenshot.
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -435,10 +435,12 @@ export function AdvanceRequestsView({
           <span className="font-semibold text-hr-primary">طلبات السلف المالية</span>
         </nav>
 
-        <div className="relative flex flex-col items-start justify-between gap-6 overflow-hidden rounded-xl bg-hr-surface-container-lowest p-8 shadow-sm xl:flex-row xl:items-center">
-          {/* Decorative Atmospheric Glow */}
-          <div className="pointer-events-none absolute -top-12 -left-12 h-64 w-64 rounded-full bg-hr-primary-container/10 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-16 left-48 h-56 w-56 rounded-full bg-hr-secondary-container/10 blur-2xl" />
+        <div className="glass relative flex flex-col items-start justify-between gap-6 overflow-hidden p-8 xl:flex-row xl:items-center">
+          <div
+            className="absolute inset-x-0 top-0 h-1"
+            style={{ backgroundImage: "var(--hra-gradient-brand)" }}
+            aria-hidden="true"
+          />
 
           <div className="z-10 flex max-w-3xl flex-col gap-1">
             <div className="flex items-center gap-2">
@@ -464,7 +466,7 @@ export function AdvanceRequestsView({
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="flex items-center gap-2 rounded-xl bg-hr-primary-container px-5 py-2.5 text-label-lg text-hr-on-primary shadow-sm transition-all hover:opacity-95 cursor-pointer"
+              className="btn-primary"
             >
               <Plus size={20} />
               <span>طلب سلفة جديد</span>
@@ -472,7 +474,7 @@ export function AdvanceRequestsView({
             <button
               type="button"
               onClick={() => setGuideOpen(true)}
-              className="flex items-center gap-2 rounded-xl bg-hr-surface-container-low px-6 py-2.5 text-label-lg text-hr-primary transition-all hover:bg-hr-surface-container"
+              className="btn-glass text-hr-primary"
             >
               <BookOpen size={20} />
               <span>دليل وضوابط السلف</span>
@@ -480,7 +482,7 @@ export function AdvanceRequestsView({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="flex items-center gap-2 rounded-xl bg-hr-surface-container-low px-6 py-2.5 text-label-lg text-hr-on-surface transition-all hover:bg-hr-surface-container"
+              className="btn-glass"
             >
               <Download size={20} />
               <span>تصدير الكشف (Excel/PDF)</span>
@@ -585,13 +587,15 @@ export function AdvanceRequestsView({
         <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
 
           {/* Card 1: Total Requests */}
-          <div className="relative flex flex-col justify-between overflow-hidden rounded-xl bg-hr-surface-container-lowest p-6 shadow-sm transition-all hover:shadow-md">
-             <div className="absolute top-0 right-0 left-0 h-1 bg-blue-600" />
+          <div
+            className="glass-stat flex flex-col justify-between p-6"
+            style={{ "--c": "var(--status-blue)" } as CSSProperties}
+          >
              <div className="flex items-center justify-between">
                <span className="text-label-md font-medium text-hr-on-surface-variant">
                 إجمالي طلبات السلف
                </span>
-               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-hr-surface-container-low text-blue-600">
+               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-hr-surface-container-low text-[color:var(--status-blue)]">
                <Wallet size={20} />
               </div>
             </div>
@@ -602,7 +606,7 @@ export function AdvanceRequestsView({
               </div>
               <div className="mt-2 flex items-center justify-between text-label-sm text-hr-on-surface-variant">
                 <span>إجمالي المبالغ:</span>
-                <span className="font-semibold text-blue-600">
+                <span className="font-semibold text-[color:var(--status-blue)]">
                   {kpiTotalAmountFormatted}
                 </span>
               </div>
@@ -610,8 +614,10 @@ export function AdvanceRequestsView({
           </div>
 
           {/* Card 2: New Requests */}
-          <div className="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-hr-surface-container-lowest p-6 shadow-sm transition-all hover:shadow-md">
-            <div className="absolute top-0 right-0 left-0 h-1 bg-hr-primary" />
+          <div
+            className="glass-stat group flex flex-col justify-between p-6"
+            style={{ "--c": "var(--status-purple)" } as CSSProperties}
+          >
             <div className="flex items-center justify-between">
               <span className="text-label-md font-medium text-hr-on-surface-variant">
                 الطلبات الجديدة
@@ -622,96 +628,104 @@ export function AdvanceRequestsView({
             </div>
             <div className="mt-4">
               <div className="flex items-baseline gap-2">
-                <span className="text-display-xl leading-none font-semibold tabular-nums text-hr-primary">
+                <span className="text-display-xl leading-none font-semibold tabular-nums text-[color:var(--status-purple)]">
                   {kpiNewCount}
                 </span>
-                <span className="h-2 w-2 rounded-full bg-hr-primary" />
+                <span className="h-2 w-2 rounded-full bg-[color:var(--status-purple)]" />
               </div>
-              <div className="mt-2 text-label-sm font-semibold text-hr-primary">
+              <div className="mt-2 text-label-sm font-semibold text-[color:var(--accent-text)]">
                 تتطلب تدقيق HR المبدئي
               </div>
             </div>
           </div>
 
           {/* Card 3: Under Review */}
-          <div className="relative flex flex-col justify-between overflow-hidden rounded-xl bg-hr-surface-container-lowest p-6 shadow-sm transition-all hover:shadow-md">
-            <div className="absolute top-0 right-0 left-0 h-1 bg-amber-500" />
+          <div
+            className="glass-stat flex flex-col justify-between p-6"
+            style={{ "--c": "var(--status-amber)" } as CSSProperties}
+          >
             <div className="flex items-center justify-between">
               <span className="text-label-md font-medium text-hr-on-surface-variant">
                 قيد المراجعة
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-warning-soft text-[color:var(--status-amber)]">
                 <FileSearch size={20} />
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-display-xl leading-none font-bold text-amber-700">
+              <div className="text-display-xl leading-none font-bold text-[color:var(--status-amber)]">
                 {kpiReviewCount}
               </div>
-              <div className="mt-2 text-label-sm text-hr-on-surface-variant">
+              <div className="mt-2 text-label-sm text-[color:var(--status-amber)]">
                 استكمال المستندات والشروط
               </div>
             </div>
           </div>
 
           {/* Card 4: Sent to Accounting */}
-          <div className="relative flex flex-col justify-between overflow-hidden rounded-xl bg-hr-surface-container-lowest p-6 shadow-sm transition-all hover:shadow-md">
-            <div className="absolute top-0 right-0 left-0 h-1 bg-hr-secondary" />
+          <div
+            className="glass-stat flex flex-col justify-between p-6"
+            style={{ "--c": "var(--status-teal)" } as CSSProperties}
+          >
             <div className="flex items-center justify-between">
               <span className="text-label-md font-medium text-hr-on-surface-variant">
                 لدى الحسابات
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-hr-secondary-fixed text-hr-on-secondary-fixed">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-hr-secondary-fixed text-[color:var(--teal-text)]">
                 <Landmark size={20} />
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-display-xl leading-none font-bold text-hr-secondary">
+              <div className="text-display-xl leading-none font-bold text-[color:var(--status-teal)]">
                 {kpiAccountingCount}
               </div>
-              <div className="mt-2 text-label-sm font-semibold text-hr-secondary">
+              <div className="mt-2 text-label-sm font-semibold text-[color:var(--teal-text)]">
                 بانتظار تدقيق السيولة
               </div>
             </div>
           </div>
 
           {/* Card 5: Approved */}
-          <div className="relative flex flex-col justify-between overflow-hidden rounded-xl bg-hr-surface-container-lowest p-6 shadow-sm transition-all hover:shadow-md">
-            <div className="absolute top-0 right-0 left-0 h-1 bg-hr-tertiary" />
+          <div
+            className="glass-stat flex flex-col justify-between p-6"
+            style={{ "--c": "var(--status-green)" } as CSSProperties}
+          >
             <div className="flex items-center justify-between">
               <span className="text-label-md font-medium text-hr-on-surface-variant">
                 تمت الموافقة
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-hr-tertiary-fixed text-hr-on-tertiary-fixed">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-hr-tertiary-fixed text-[color:var(--status-green)]">
                 <CheckCircle2 size={20} />
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-display-xl leading-none font-bold text-hr-tertiary">
+              <div className="text-display-xl leading-none font-bold text-[color:var(--status-green)]">
                 {kpiApprovedCount}
               </div>
-              <div className="mt-2 text-label-sm font-semibold text-hr-tertiary-container">
+              <div className="mt-2 text-label-sm font-semibold text-[color:var(--status-green)]">
                 معتمدة للإدراج بالمسير
               </div>
             </div>
           </div>
 
           {/* Card 6: Rejected */}
-          <div className="relative flex flex-col justify-between overflow-hidden rounded-xl bg-hr-surface-container-lowest p-6 shadow-sm transition-all hover:shadow-md">
-            <div className="absolute top-0 right-0 left-0 h-1 bg-hr-error" />
+          <div
+            className="glass-stat flex flex-col justify-between p-6"
+            style={{ "--c": "var(--status-red)" } as CSSProperties}
+          >
             <div className="flex items-center justify-between">
               <span className="text-label-md font-medium text-hr-on-surface-variant">
                 الطلبات المرفوضة
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-hr-error-container text-hr-on-error-container">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-hr-error-container text-[color:var(--status-red)]">
                 <XCircle size={20} />
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-display-xl leading-none font-bold text-hr-error">
+              <div className="text-display-xl leading-none font-bold text-[color:var(--status-red)]">
                 {kpiRejectedCount}
               </div>
-              <div className="mt-2 text-label-sm font-medium text-hr-on-error-container">
+              <div className="mt-2 text-label-sm font-medium text-[color:var(--status-red)]">
                 رفض مالي من الإدارة
               </div>
             </div>
@@ -719,20 +733,20 @@ export function AdvanceRequestsView({
 
         </div>
       {/* Search & Filter Controls Panel */}
-      <div className="mb-6 flex flex-col gap-4 rounded-xl bg-hr-surface-container-lowest p-6 shadow-sm">
+      <div className="glass mb-6 flex flex-col gap-4 p-6">
         <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-12">
           {/* Search Input */}
           <div className="relative md:col-span-4">
             <Search
               size={20}
-              className="absolute top-1/2 right-3 -translate-y-1/2 text-hr-on-surface-variant"
+              className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-hr-on-surface-variant"
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="بحث بالاسم، الرقم الوظيفي، أو رقم الطلب..."
-              className="h-11 w-full rounded-xl bg-hr-surface-container-low pr-10 pl-4 text-body-md text-hr-on-surface transition-all placeholder:text-hr-on-surface-variant focus:outline-none focus:ring-2 focus:ring-hr-primary/20"
+              className="field-glass pr-10 pl-4"
             />
           </div>
 
@@ -744,7 +758,7 @@ export function AdvanceRequestsView({
               onChange={(e) =>
                 setStatusFilter(e.target.value as "all" | AdvanceStatus)
               }
-              className="h-11 w-full cursor-pointer rounded-xl bg-hr-surface-container-low px-4 text-body-md text-hr-on-surface transition-all focus:outline-none focus:ring-2 focus:ring-hr-primary/20"
+              className="field-glass cursor-pointer"
             >
               <option value="all">كافة الحالات (الكل)</option>
               <option value="new">جديد (New)</option>
@@ -764,7 +778,7 @@ export function AdvanceRequestsView({
               onChange={(e) =>
                 setDeptFilter(e.target.value as "all" | DepartmentKey)
               }
-              className="h-11 w-full cursor-pointer rounded-xl bg-hr-surface-container-low px-4 text-body-md text-hr-on-surface transition-all focus:outline-none focus:ring-2 focus:ring-hr-primary/20"
+              className="field-glass cursor-pointer"
             >
               <option value="all">كافة الأقسام والمسميات</option>
               <option value="tech">التقنية والحلول الرقمية</option>
@@ -781,7 +795,7 @@ export function AdvanceRequestsView({
               aria-label="الترتيب"
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as SortMode)}
-              className="h-11 w-full cursor-pointer rounded-xl bg-hr-surface-container-low px-3 text-body-md text-hr-on-surface transition-all focus:outline-none focus:ring-2 focus:ring-hr-primary/20"
+              className="field-glass cursor-pointer"
             >
               <option value="date-desc">التاريخ (الأحدث أولاً)</option>
               <option value="date-asc">التاريخ (الأقدم أولاً)</option>
@@ -824,8 +838,8 @@ export function AdvanceRequestsView({
                 onClick={() => setQuickTab(pill.key)}
                 className={
                   active
-                    ? "whitespace-nowrap rounded-full bg-hr-primary-container px-3 py-1.5 font-semibold text-hr-on-primary shadow-sm transition-all"
-                    : "whitespace-nowrap rounded-full bg-hr-surface-container-low px-3 py-1.5 text-hr-on-surface-variant transition-all hover:bg-hr-surface-container hover:text-hr-on-surface"
+                    ? "chip-active whitespace-nowrap"
+                    : "chip whitespace-nowrap"
                 }
               >
                 {pill.label}
@@ -845,7 +859,7 @@ export function AdvanceRequestsView({
       </div>
 
       {/* Advance Requests Data Table Container */}
-      <div className="mb-8 overflow-hidden rounded-xl bg-hr-surface-container-lowest shadow-sm">
+      <div className="glass mb-8 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-right">
             <thead>
@@ -1582,11 +1596,11 @@ export function AdvanceRequestsView({
           aria-modal="true"
           aria-label="تأكيد الإحالة إلى الحسابات"
           onClick={() => setConfirmTarget(null)}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-lg rounded-2xl border border-hr-surface-container-high/80 bg-hr-surface-container-lowest p-8 shadow-2xl"
+            className="glass-strong relative w-full max-w-lg p-8"
           >
             <div className="mb-6 flex items-start gap-4">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-hr-secondary-fixed text-hr-on-secondary-fixed">
@@ -1666,11 +1680,11 @@ export function AdvanceRequestsView({
           aria-modal="true"
           aria-label="دليل وضوابط السلف المعتمدة"
           onClick={() => setGuideOpen(false)}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg space-y-4 rounded-2xl bg-hr-surface-container-lowest p-6 shadow-2xl"
+            className="glass-strong w-full max-w-lg space-y-4 p-6"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-hr-primary">

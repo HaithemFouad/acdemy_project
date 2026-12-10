@@ -1,12 +1,35 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength } from "class-validator";
+import {
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MinLength,
+} from "class-validator";
 
 export class LoginDto {
-  @IsEmail({}, { message: "البريد الإلكتروني غير صحيح." })
+  @IsString()
+  @IsNotEmpty({ message: "البريد الإلكتروني أو كود الموظف مطلوب." })
   email: string;
 
   @IsString()
   @MinLength(6, { message: "كلمة المرور لا تقل عن 6 أحرف." })
   password: string;
+
+  @IsOptional()
+  @IsString()
+  branchId?: string;
+
+  @IsOptional()
+  @IsString()
+  departmentId?: string;
+
+  @IsOptional()
+  @IsNumber()
+  lat?: number;
+
+  @IsOptional()
+  @IsNumber()
+  lng?: number;
 }
 
 export class MobileLoginDto {
@@ -23,20 +46,4 @@ export class RefreshTokenDto {
   @IsOptional()
   @IsString()
   refreshToken?: string;
-}
-
-export class IssueQrChallengeDto {
-  @IsString()
-  @IsNotEmpty()
-  branchId: string;
-
-  @IsString()
-  @IsNotEmpty()
-  departmentId: string;
-}
-
-export class ExchangeQrChallengeDto {
-  @IsString()
-  @IsNotEmpty()
-  tokenId: string;
 }

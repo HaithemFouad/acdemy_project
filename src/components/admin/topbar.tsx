@@ -1,12 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, Building2, LogOut, Menu, Search, ShieldCheck } from "lucide-react";
 import { useAccess } from "@/lib/rbac/permission-checker";
+import { hrApiFetch } from "@/services/hr-api";
 import { logoutCeo } from "@/services/ceo-session";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { HeaderCheckoutPill } from "@/components/attendance/header-checkout-pill";
 import { BrandLogo } from "./brand-logo";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -18,10 +19,57 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
   const router = useRouter();
   const access = useAccess();
   const isCeo = access.isAuthenticated && access.roleId === "ceo";
+  const [checkOutUnlocked, setCheckOutUnlocked] = useState(false);
+  const [shiftEndHHmm, setShiftEndHHmm] = useState<string>("20:00");
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!access.isAuthenticated || isCeo) return;
+    let active = true;
+
+    const loadStatus = () => {
+      hrApiFetch<{
+        checkOutUnlocked?: boolean;
+        schedule?: { shiftEndHHmm?: string };
+      }>("/attendance/status")
+        .then((res) => {
+          if (!active) return;
+          setCheckOutUnlocked(Boolean(res.checkOutUnlocked));
+          if (res.schedule?.shiftEndHHmm) {
+            setShiftEndHHmm(res.schedule.shiftEndHHmm);
+          }
+        })
+        .catch(() => {});
+    };
+
+    loadStatus();
+    const timer = window.setInterval(loadStatus, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [access.isAuthenticated, isCeo]);
+
+  const handleEmployeeLogout = async () => {
+    if (!checkOutUnlocked || loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError(null);
+    try {
+      await hrApiFetch("/auth/logout", { method: "POST" });
+      router.push("/admin/login");
+      router.refresh();
+    } catch (err) {
+      setLogoutError(
+        err instanceof Error ? err.message : "تعذر تسجيل الخروج.",
+      );
+      setLoggingOut(false);
+    }
+  };
 
   return (
-    <header className="sticky top-0 z-30 flex h-[72px] shrink-0 items-center justify-between gap-4 border-b border-border-default bg-surface/90 px-4 backdrop-blur-md lg:px-6">
-      <div className="flex flex-1 items-center gap-3">
+    <header className="glass sticky top-0 z-30 flex min-h-[72px] shrink-0 flex-wrap items-center justify-between gap-3 rounded-none px-4 py-2 lg:mx-6 lg:mt-4 lg:flex-nowrap lg:rounded-[20px] lg:px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         <button
           type="button"
           onClick={onOpenMobileMenu}
@@ -35,7 +83,7 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
           <BrandLogo compact />
         </div>
 
-        <div className="hidden w-full max-w-xs md:block">
+        <div className="hidden w-full max-w-[200px] md:block xl:max-w-xs">
           <Input
             type="search"
             placeholder="بحث سريع (قيد الربط المستقبلي)..."
@@ -47,12 +95,9 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
       </div>
 
       <div className="flex items-center gap-2.5 sm:gap-3">
-        {/* Live Shift & Check-Out QR Pill (for regular staff, hidden for CEO) */}
-        {!isCeo ? <HeaderCheckoutPill variant="header" /> : null}
-
         {/* Multi-Branch Context Indicator (Backend-Agnostic Slot) */}
         <div
-          className="hidden items-center gap-2 rounded-xl border border-secondary-border bg-secondary-soft px-3 py-1.5 text-xs font-semibold text-secondary sm:flex"
+          className="tag-teal hidden py-1.5 sm:inline-flex"
           title="نطاق الفروع المصرح به"
         >
           <Building2 size={14} />
@@ -77,7 +122,7 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
         </button>
 
         {/* User & Access Context Indicator */}
-        <div className="flex items-center gap-2.5 rounded-xl border border-border-default bg-surface-elevated px-3 py-1.5">
+        <div className="glass flex items-center gap-2.5 rounded-2xl px-3 py-1.5">
           <div className="grid size-7 place-items-center rounded-lg bg-primary-soft text-primary">
             <ShieldCheck size={15} />
           </div>
@@ -95,8 +140,12 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
           {isCeo ? (
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 logoutCeo();
+                await fetch("/api/backend/auth/logout", {
+                  method: "POST",
+                  credentials: "include",
+                }).catch(() => {});
                 router.push("/admin/ceo-login");
               }}
               title="تسجيل خروج CEO Academy"
@@ -104,6 +153,33 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
               className="grid size-7 place-items-center rounded-lg text-text-secondary hover:bg-danger-soft hover:text-danger cursor-pointer"
             >
               <LogOut size={14} />
+            </button>
+          ) : access.isAuthenticated ? (
+            <button
+              type="button"
+              disabled={!checkOutUnlocked || loggingOut}
+              onClick={handleEmployeeLogout}
+              title={
+                logoutError ??
+                (checkOutUnlocked
+                  ? "تسجيل الخروج (انتهى وقت الشفت)"
+                  : `تسجيل الخروج مغلق حتى انتهاء الشفت (${shiftEndHHmm})`)
+              }
+              aria-label={
+                checkOutUnlocked
+                  ? "تسجيل الخروج"
+                  : `تسجيل الخروج مغلق حتى ${shiftEndHHmm}`
+              }
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                checkOutUnlocked
+                  ? "bg-danger-soft text-danger hover:bg-danger/20 cursor-pointer"
+                  : "cursor-not-allowed bg-surface-muted text-text-muted opacity-65"
+              }`}
+            >
+              <LogOut size={13} />
+              <span className="hidden lg:inline">
+                {checkOutUnlocked ? "خروج" : shiftEndHHmm}
+              </span>
             </button>
           ) : null}
         </div>
