@@ -58,7 +58,13 @@ describe("Security & Concurrency Integration/Unit Suite", () => {
       findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
     } as never;
     const deptModel = {
-      findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
+      findOne: jest.fn(() => ({
+        lean: jest.fn().mockResolvedValue({
+          shiftStartHHmm: "00:00",
+          shiftEndHHmm: "23:59",
+          graceMinutes: 1440,
+        }),
+      })),
     } as never;
     const logModel = {
       findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null), exec: jest.fn().mockResolvedValue(null) })),
@@ -114,7 +120,13 @@ describe("Security & Concurrency Integration/Unit Suite", () => {
       findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
     } as never;
     const deptModel = {
-      findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
+      findOne: jest.fn(() => ({
+        lean: jest.fn().mockResolvedValue({
+          shiftStartHHmm: "00:00",
+          shiftEndHHmm: "23:59",
+          graceMinutes: 1440,
+        }),
+      })),
     } as never;
     const logModel = {
       findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null), exec: jest.fn().mockResolvedValue(null) })),
@@ -216,5 +228,22 @@ describe("Security & Concurrency Integration/Unit Suite", () => {
 
     const ok = await auth.login("EMP-1001", "Staff@2026", "br_cairo", "hr", "197.55.120.42", 30.06896, 31.35229);
     expect(ok.accessToken).toBeTruthy();
+
+    // Early check-in before shiftStart - earlyCheckInMinutes -> rejected
+    const earlyDeptModel = {
+      findOne: jest.fn(() => ({
+        lean: jest.fn().mockResolvedValue({
+          departmentId: "hr",
+          shiftStartHHmm: "23:59",
+          shiftEndHHmm: "23:59",
+          earlyCheckInMinutes: 0,
+          graceMinutes: 10,
+        }),
+      })),
+    } as never;
+    const earlyAuth = new AuthService(userModel, branchModel, earlyDeptModel, logModel, jwt, config);
+    await expect(
+      earlyAuth.login("EMP-1001", "Staff@2026", "br_cairo", "hr", "197.55.120.42", 30.06896, 31.35229),
+    ).rejects.toThrow(ForbiddenException);
   });
 });

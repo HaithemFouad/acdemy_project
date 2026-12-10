@@ -22,6 +22,7 @@ export async function hrApiFetch<T>(
 
   let res = await fetch(`${API_BASE}${path}`, {
     ...init,
+    cache: init.cache ?? "no-store",
     credentials: "include",
     headers,
   });
@@ -31,6 +32,7 @@ export async function hrApiFetch<T>(
     if (refreshed) {
       res = await fetch(`${API_BASE}${path}`, {
         ...init,
+        cache: init.cache ?? "no-store",
         credentials: "include",
         headers,
       });

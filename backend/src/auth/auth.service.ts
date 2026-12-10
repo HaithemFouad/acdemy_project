@@ -124,7 +124,10 @@ export class AuthService {
       if (user.attendanceRequired !== false) {
         const tz = branch?.timezone ?? "Africa/Cairo";
         const { dateKey, minutesNow } = this.getBranchTimeInfo(tz);
-        const shiftStart = this.parseHHmm(dept?.shiftStartHHmm ?? "11:00");
+        const shiftStartHHmm = dept?.shiftStartHHmm ?? "11:00";
+        const shiftStart = this.parseHHmm(shiftStartHHmm);
+        const earlyMinutes = dept?.earlyCheckInMinutes ?? 30;
+        const earliestAllowed = shiftStart - earlyMinutes;
         const graceMinutes = dept?.graceMinutes ?? 10;
         const cutoff = shiftStart + graceMinutes;
 
@@ -133,6 +136,12 @@ export class AuthService {
           .lean();
 
         if (!existingLog) {
+          if (minutesNow < earliestAllowed) {
+            throw new ForbiddenException(
+              `لا يمكنك تسجيل الدخول قبل موعد الحضور المحدد (${shiftStartHHmm} بتوقيت ${tz === "Africa/Cairo" ? "القاهرة" : tz} — يبدأ التسجيل من الساعة ${this.formatMinutesHHmm(earliestAllowed)}).`,
+            );
+          }
+
           if (minutesNow > cutoff) {
             throw new ForbiddenException(
               `انتهت فترة السماح لتسجيل الدخول اليوم (آخر موعد ${this.formatMinutesHHmm(cutoff)}). يرجى التواصل مع الموارد البشرية.`,
@@ -150,7 +159,7 @@ export class AuthService {
             checkInAt: new Date(),
             lateMinutes,
             checkInDistanceMeters: distanceMeters,
-            outcome: "accepted_on_time",
+            outcome: lateMinutes > 0 ? "accepted_late" : "accepted_on_time",
           });
         }
       }
@@ -289,8 +298,9 @@ export class AuthService {
   }
 
   private formatMinutesHHmm(totalMinutes: number): string {
-    const h = Math.floor(totalMinutes / 60) % 24;
-    const m = totalMinutes % 60;
+    const normalized = ((totalMinutes % 1440) + 1440) % 1440;
+    const h = Math.floor(normalized / 60);
+    const m = normalized % 60;
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   }
 

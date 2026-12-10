@@ -46,12 +46,24 @@ export class TeacherAffairsService {
     ]);
 
     const deptMap = new Map(depts.map((d) => [d.departmentId, d]));
-    const teacherUsers = users.filter(
-      (u) => u.roleId === "technical" || u.departmentId === "tech",
-    );
-    const sourceUsers = teacherUsers.length > 0 ? teacherUsers : users;
+    const teacherUsers = users.filter((u) => {
+      const title = (u.jobTitle ?? "").toLowerCase();
+      const deptName = (deptMap.get(u.departmentId)?.nameAr ?? "").toLowerCase();
+      return (
+        u.roleId === "technical" ||
+        u.departmentId === "tech" ||
+        title.includes("معلم") ||
+        title.includes("مدرس") ||
+        title.includes("مدرب") ||
+        title.includes("أستاذ") ||
+        title.includes("teacher") ||
+        title.includes("instructor") ||
+        deptName.includes("معلم") ||
+        deptName.includes("تدريس")
+      );
+    });
 
-    const teachers = sourceUsers.map((u) => {
+    const teachers = teacherUsers.map((u) => {
       const dept = deptMap.get(u.departmentId);
       return {
         id: String(u._id),

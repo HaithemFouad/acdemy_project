@@ -2,7 +2,8 @@ export const ROLE_DASHBOARDS: Record<string, string> = {
   ceo: "/admin/overview",
   admin: "/admin/overview",
   hr: "/admin/people/dashboard",
-  team_lead: "/admin/people/dashboard",
+  department_head: "/admin/overview",
+  team_lead: "/admin/overview",
   technical: "/admin/academics/dashboard",
   accountant: "/admin/finance/dashboard",
   cs: "/admin/customer-service/dashboard",
@@ -63,6 +64,24 @@ export const WORKSPACE_DEFAULT_PERMISSIONS: string[] = [
   "workspace.leaves.view",
 ];
 
+export function getDepartmentLeadPermissions(departmentId?: string | null): string[] {
+  switch (departmentId) {
+    case "hr":
+      return [...HR_ALL_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS];
+    case "tech":
+    case "academics":
+      return [...ACADEMICS_ALL_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS];
+    case "finance":
+      return [...FINANCE_ALL_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS];
+    case "cs":
+      return [...CS_ALL_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS];
+    case "admin":
+      return ["overview.view", ...HR_ALL_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS];
+    default:
+      return [...WORKSPACE_DEFAULT_PERMISSIONS];
+  }
+}
+
 export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   ceo: ["*"],
   admin: ["*"],
@@ -70,12 +89,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   technical: [...ACADEMICS_ALL_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS],
   accountant: [...FINANCE_ALL_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS],
   cs: [...CS_ALL_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS],
-  team_lead: [
-    "people.dashboard.view",
-    "people.tasks_reports.view",
-    "people.attendance.view",
-    ...WORKSPACE_DEFAULT_PERMISSIONS,
-  ],
+  department_head: [...WORKSPACE_DEFAULT_PERMISSIONS],
+  team_lead: [...WORKSPACE_DEFAULT_PERMISSIONS],
   assist: ["people.attendance.view", ...WORKSPACE_DEFAULT_PERMISSIONS],
 };
 

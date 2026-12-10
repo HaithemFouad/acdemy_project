@@ -1012,6 +1012,7 @@ export function EmployeeForm() {
         <div className="mt-6">
           <EmployeePermissionsPicker
             roleId={f.role}
+            departmentId={f.departmentId}
             value={customPermissions}
             onChange={setCustomPermissions}
           />

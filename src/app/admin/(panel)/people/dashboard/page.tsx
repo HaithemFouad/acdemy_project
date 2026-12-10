@@ -17,7 +17,10 @@
 import { Suspense } from "react";
 import { NowLabel } from "@/components/admin/now-label";
 import { RefreshButton } from "@/components/admin/refresh-button";
-import { LiveDashboardStats } from "@/components/attendance/live-hr-sync";
+import {
+  LiveAttendanceDistributionCard,
+  LiveDashboardStats,
+} from "@/components/attendance/live-hr-sync";
 import {
   attendance as a,
   leaveRequests,
@@ -270,106 +273,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="flex flex-col gap-6 xl:col-span-7">
           {/* توزيع الحضور */}
-          <Card
-            icon={ChartPie}
-            iconCls="bg-hr-primary-fixed text-hr-primary"
-            title="توزيع حضور اليوم"
-            subtitle={`إجمالي الموظفين المسجلين: ${total}`}
-          >
-            <div className="grid grid-cols-1 items-center gap-4 py-2 sm:grid-cols-12">
-              <div className="relative flex items-center justify-center sm:col-span-5">
-                <svg className="size-44 -rotate-90" viewBox="0 0 120 120">
-                  <circle
-                    cx="60"
-                    cy="60"
-                    r="48"
-                    fill="none"
-                    stroke="#e2e8f8"
-                    strokeWidth="12"
-                  />
-                  {segs}
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-display-xl text-hr-on-surface">
-                    {attendedRate}%
-                  </span>
-                  <span className="text-label-sm text-hr-on-surface-variant">
-                    نسبة الحضور
-                  </span>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3 sm:col-span-7">
-                {[
-                  { l: "حاضر", n: a.present, d: "bg-hr-tertiary-container" },
-                  { l: "متأخر", n: a.late, d: "bg-hr-secondary" },
-                  { l: "في إجازة", n: a.onLeave, d: "bg-hr-primary-container" },
-                  { l: "غائب", n: a.absent, d: "bg-hr-error" },
-                ].map((x) => (
-                  <div
-                    key={x.l}
-                    className="flex items-center justify-between rounded-xl bg-hr-surface-container-low p-3"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className={`size-3 rounded-full ${x.d}`} />
-                      <span className="text-label-md text-hr-on-surface-variant">
-                        {x.l}
-                      </span>
-                    </div>
-                    <span className="text-headline-sm text-hr-on-surface">
-                      {x.n}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
-              {[
-                {
-                  icon: Building2,
-                  ic: "text-hr-primary",
-                  t: "موظفو المكتب",
-                  s: "نسبة الحضور الميداني",
-                  r: officeRate,
-                  bar: "bg-hr-tertiary-container",
-                  total: a.office.total,
-                },
-                {
-                  icon: Laptop,
-                  ic: "text-hr-secondary",
-                  t: "موظفو العمل عن بُعد",
-                  s: "تسجيل الدخول الرقمي",
-                  r: remoteRate,
-                  bar: "bg-hr-secondary-container",
-                  total: a.remote.total,
-                },
-              ].map((x) => (
-                <div
-                  key={x.t}
-                  className="flex flex-col gap-2 rounded-xl bg-hr-surface-container-low p-3.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-label-lg text-hr-on-surface">
-                      <x.icon size={18} className={x.ic} />
-                      <span>{x.t}</span>
-                    </div>
-                    <span className="text-headline-sm text-hr-on-surface">
-                      {x.total}
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-hr-surface-container">
-                    <div
-                      className={`h-full rounded-full ${x.bar}`}
-                      style={{ width: `${x.r}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-label-sm text-hr-on-surface-variant">
-                    <span>{x.s}</span>
-                    <span className="font-bold">{x.r}% حضور</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
+          <LiveAttendanceDistributionCard />
 
           {/* طلبات الإجازة */}
           <Card

@@ -271,9 +271,9 @@ export function EmployeeProfileView({
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-6 left-6 z-50 flex items-center gap-2.5 rounded-xl bg-hr-on-surface px-4 py-3 text-label-md text-white shadow-xl"
+          className="glass-strong fixed bottom-6 left-6 z-50 flex items-center gap-2.5 rounded-xl px-4 py-3 text-label-md text-text-primary shadow-xl"
         >
-          <CheckCircle2 size={18} className="text-hr-tertiary-fixed shrink-0" />
+          <CheckCircle2 size={18} className="text-[color:var(--teal-text)] shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}

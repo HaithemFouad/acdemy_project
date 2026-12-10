@@ -12,6 +12,7 @@ export type RoleCode =
   | "technical"
   | "assist"
   | "cs"
+  | "department_head"
   | "team_lead";
 
 export const ROLES: Record<RoleCode, string> = {
@@ -22,6 +23,7 @@ export const ROLES: Record<RoleCode, string> = {
   technical: "الفريق الفني",
   assist: "المساعد",
   cs: "خدمة العملاء",
+  department_head: "مسؤول قسم",
   team_lead: "قائد فريق",
 };
 export const STATUS_LABEL: Record<EmployeeStatus, string> = {

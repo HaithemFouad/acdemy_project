@@ -79,5 +79,10 @@ export default function EmployeesPage() {
     );
   }
 
-  return <EmployeesView employees={employees} />;
+  return (
+    <EmployeesView
+      key={employees.map((e) => e.id).join(",")}
+      employees={employees}
+    />
+  );
 }

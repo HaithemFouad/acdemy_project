@@ -55,7 +55,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
           userId: u.userId ?? u.id ?? "u",
           displayName: u.fullName ?? "مستخدم",
           roleId: u.roleId ?? "staff",
-          roleLabel: isCeo ? "المدير التنفيذي (CEO)" : (u.roleId ?? "موظف"),
+          roleLabel: isCeo
+            ? "المدير التنفيذي (CEO)"
+            : u.roleId === "department_head"
+              ? "مسؤول قسم"
+              : u.roleId === "team_lead"
+                ? "قائد فريق"
+                : (u.roleId ?? "موظف"),
           branchScope: isCeo
             ? { mode: "all", primaryBranchId: null, allowedBranchIds: [] }
             : {
@@ -63,7 +69,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 primaryBranchId: u.branchId ?? null,
                 allowedBranchIds: u.branchId ? [u.branchId] : [],
               },
-          dataScope: isCeo || u.roleId === "hr" ? "all_in_branch" : "self_only",
+          dataScope:
+            isCeo ||
+            u.roleId === "hr" ||
+            u.roleId === "team_lead" ||
+            u.roleId === "department_head"
+              ? "all_in_branch"
+              : "self_only",
           permissions: new Set([
             ...BASIC_WORKSPACE_PERMISSIONS,
             ...((u.permissions ?? []) as PermissionKey[]),

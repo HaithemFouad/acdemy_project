@@ -42,6 +42,8 @@ export interface DailyReportRow {
   status: ReportStatus;
   statusLabel: string;
   modalTimeLabel: string;
+  summary?: string;
+  hrAuditNote?: string;
 }
 
 export interface StaffTaskRow {

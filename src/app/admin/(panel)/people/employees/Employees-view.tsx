@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   BadgeCheck, Building2, ChevronLeft, ChevronRight, CircleCheck, Download, EllipsisVertical, Eye, FilterX,
-  FolderOpen, Link2Off, Lock, Pencil, Search, ShieldCheck, TrendingUp, UserCog, UserPlus, Users, Wifi, X,
+  FolderOpen, Link2Off, Lock, Pencil, Search, ShieldCheck, Trash2, TrendingUp, UserCog, UserPlus, Users, Wifi, X,
 } from "lucide-react";
 import { EmployeePermissionsPicker } from "@/components/admin/employee-permissions-picker";
 import { hrApiFetch, type ApiEmployee } from "@/services/hr-api";
@@ -58,6 +58,9 @@ export function EmployeesView({ employees }: { employees: Employee[] }) {
   const [permList, setPermList] = useState<string[]>([]);
   const [permSaving, setPermSaving] = useState(false);
   const [permError, setPermError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const openPermissionsModal = (emp: Employee) => {
@@ -147,7 +150,49 @@ export function EmployeesView({ employees }: { employees: Employee[] }) {
   const unlinked = count("unlinked");
 
   // TODO: Server Action: update employee.status (active <-> inactive). "unlinked" is not a manual HR choice.
-  const setStatus = (id: string, status: EmployeeStatus) => setRows((rs) => rs.map((e) => (e.id === id ? { ...e, status } : e)));
+  const setStatus = async (id: string, status: EmployeeStatus) => {
+    setRows((rs) => rs.map((e) => (e.id === id ? { ...e, status } : e)));
+    try {
+      await hrApiFetch(`/employees/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isActive: status === "active" }),
+      });
+    } catch {
+      setRows((rs) =>
+        rs.map((e) =>
+          e.id === id
+            ? { ...e, status: status === "active" ? "inactive" : "active" }
+            : e,
+        ),
+      );
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await hrApiFetch(`/employees/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      const deletedName = deleteTarget.name;
+      setRows((rs) => rs.filter((e) => e.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      setToastMsg(`تم حذف الموظف «${deletedName}» بنجاح`);
+      window.setTimeout(() => {
+        setToastMsg((prev) =>
+          prev === `تم حذف الموظف «${deletedName}» بنجاح` ? null : prev,
+        );
+      }, 3500);
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : "تعذر حذف الموظف، حاول مجدداً.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   function exportCsv() {
     const head = ["الاسم", "الرقم الوظيفي", "المسمى", "القسم", "الفريق", "الأدوار", "نمط العمل", "من", "إلى", "تاريخ التعيين", "الهاتف", "البريد", "الحالة"];
@@ -346,8 +391,20 @@ export function EmployeesView({ employees }: { employees: Employee[] }) {
                               </button>
                               {menu === e.id && (
                                 <div onClick={(ev) => ev.stopPropagation()} className="absolute left-0 top-9 z-20 w-40 rounded-xl bg-hr-surface-container-lowest p-1 text-right shadow-xl">
-                                  <button onClick={() => { setStatus(e.id, e.status === "active" ? "inactive" : "active"); setMenu(null); }} className="w-full rounded-lg px-3 py-2 text-right text-label-md hover:bg-hr-surface-container">
+                                  <button onClick={() => { void setStatus(e.id, e.status === "active" ? "inactive" : "active"); setMenu(null); }} className="w-full rounded-lg px-3 py-2 text-right text-label-md hover:bg-hr-surface-container cursor-pointer">
                                     {e.status === "active" ? "تحويل إلى غير نشط" : "تفعيل الموظف"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setDeleteError(null);
+                                      setDeleteTarget(e);
+                                      setMenu(null);
+                                    }}
+                                    className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right text-label-md font-semibold text-hr-error hover:bg-hr-error-container/50 cursor-pointer"
+                                  >
+                                    <Trash2 size={15} />
+                                    <span>حذف الموظف</span>
                                   </button>
                                 </div>
                               )}
@@ -497,6 +554,7 @@ export function EmployeesView({ employees }: { employees: Employee[] }) {
 
               <EmployeePermissionsPicker
                 roleId={permRole}
+                departmentId={permEmployee.department}
                 value={permList}
                 onChange={setPermList}
               />
@@ -531,9 +589,61 @@ export function EmployeesView({ employees }: { employees: Employee[] }) {
         </div>
       )}
 
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => !deleting && setDeleteTarget(null)}
+        >
+          <div
+            className="glass-strong w-full max-w-md space-y-4 p-6"
+            onClick={(ev) => ev.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-hr-error-container text-hr-error">
+                <Trash2 size={20} />
+              </span>
+              <div>
+                <h3 className="text-headline-sm font-bold text-hr-on-surface">
+                  تأكيد حذف الموظف
+                </h3>
+                <p className="mt-1 text-body-sm text-hr-on-surface-variant">
+                  هل أنت متأكد من حذف حساب <strong>{deleteTarget.name}</strong> ({deleteTarget.code}) نهائياً من قاعدة البيانات؟
+                </p>
+              </div>
+            </div>
+
+            {deleteError && (
+              <div className="rounded-xl bg-hr-error-container px-4 py-2.5 text-body-sm font-medium text-hr-on-error-container">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-xl px-4 py-2 text-label-md font-semibold text-hr-on-surface-variant hover:bg-hr-surface-container cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleConfirmDelete()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-hr-error px-5 py-2 text-label-md font-bold text-white hover:opacity-90 disabled:opacity-60 cursor-pointer"
+              >
+                <Trash2 size={16} />
+                <span>{deleting ? "جارٍ الحذف..." : "تأكيد الحذف"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {toastMsg && (
-        <div className="fixed bottom-6 left-6 z-50 flex items-center gap-2 rounded-2xl bg-hr-on-surface px-5 py-3 text-body-sm font-semibold text-hr-surface-container-lowest shadow-xl">
-          <CircleCheck size={18} className="text-hr-tertiary-fixed" />
+        <div className="glass-strong fixed bottom-6 left-6 z-50 flex items-center gap-2 rounded-2xl px-5 py-3 text-body-sm font-semibold text-text-primary shadow-xl">
+          <CircleCheck size={18} className="text-[color:var(--teal-text)]" />
           <span>{toastMsg}</span>
         </div>
       )}

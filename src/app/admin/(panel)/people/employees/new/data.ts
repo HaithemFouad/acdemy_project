@@ -171,6 +171,7 @@ export const ROLES = [
   { id: "technical", name: "الفريق التقني (Technical)" },
   { id: "assist", name: "المساعدون (Assist)" },
   { id: "cs", name: "خدمة العملاء (CS)" },
+  { id: "department_head", name: "مسؤول قسم (Department Head)" },
   { id: "team_lead", name: "قائد فريق / مسار (Team Lead)" },
   { id: "admin", name: "إدارة العمليات (Admin)" },
 ];

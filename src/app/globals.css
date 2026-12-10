@@ -395,6 +395,17 @@ select:not(.appearance-none) {
   background-position: right 14px center;
 }
 
+:root select option,
+html.dark select option {
+  background-color: #12172b;
+  color: #eef0ff;
+}
+
+html.light select option {
+  background-color: #ffffff;
+  color: #1b1f3b;
+}
+
 /* Keep browser autofill readable on dark & light glass inputs */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,

@@ -82,7 +82,9 @@ export function TasksDailyReportsView({
     initialTasks ?? [],
   );
   const assignableStaff = initialStaff ?? [];
-  const dailyReportsList = initialReports ?? [];
+  const [dailyReportsList, setDailyReportsList] = useState<DailyReportRow[]>(
+    initialReports ?? [],
+  );
   const complianceList = initialCompliance ?? [];
   const overdueList = initialOverdue ?? [];
 
@@ -162,15 +164,18 @@ export function TasksDailyReportsView({
 
   // Modal 2: View Daily Report (`modal-view-report`)
   const [activeReportModal, setActiveReportModal] = useState<{
+    id: string;
     employeeName: string;
     employeeCode: string;
     departmentLabel: string;
+    reportDate: string;
+    sentTime: string;
     timeLabel: string;
     progressLabel: string;
+    summary: string;
   } | null>(null);
-  const [hrAuditNote, setHrAuditNote] = useState(
-    "تم مراجعة المخرجات من قبل إدارة الموارد البشرية والتحقق من ساعات الحضور والانصراف، التقرير مستوفٍ للمعايير.",
-  );
+  const [hrAuditNote, setHrAuditNote] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
 
   // Modal 3: Governance Action on Overdue Task (`اتخاذ إجراء حيال المهمة المتأخرة`)
   const [activeOverdueAction, setActiveOverdueAction] = useState<{
@@ -394,12 +399,54 @@ export function TasksDailyReportsView({
 
   const openReportModal = (row: DailyReportRow) => {
     setActiveReportModal({
+      id: row.id,
       employeeName: row.employeeName,
       employeeCode: row.employeeCode,
       departmentLabel: row.departmentLabel,
+      reportDate: row.reportDate,
+      sentTime: row.sentTime,
       timeLabel: row.modalTimeLabel,
       progressLabel: row.progressPercent !== null ? `${row.progressPercent}%` : "0%",
+      summary: row.summary ?? "",
     });
+    setHrAuditNote(row.hrAuditNote ?? "");
+  };
+
+  const handleReviewReport = async (
+    nextStatus: "received" | "review",
+    successMsg: string,
+  ) => {
+    if (!activeReportModal) return;
+    setReviewSubmitting(true);
+    try {
+      await hrApiFetch(`/tasks-reports/reports/${activeReportModal.id}/review`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: nextStatus,
+          hrAuditNote: hrAuditNote.trim() || undefined,
+        }),
+      });
+      setDailyReportsList((prev) =>
+        prev.map((r) =>
+          r.id === activeReportModal.id
+            ? {
+                ...r,
+                status: nextStatus,
+                statusLabel: nextStatus === "received" ? "مُعتمد" : "قيد المراجعة",
+                hrAuditNote: hrAuditNote.trim(),
+              }
+            : r,
+        ),
+      );
+      setActiveReportModal(null);
+      triggerToast(successMsg);
+    } catch (err) {
+      triggerToast(
+        err instanceof Error ? err.message : "تعذر حفظ مراجعة التقرير.",
+      );
+    } finally {
+      setReviewSubmitting(false);
+    }
   };
 
   const openActionModal = (
@@ -1495,11 +1542,11 @@ export function TasksDailyReportsView({
           role="dialog"
           aria-modal="true"
           onClick={() => setNewTaskModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-hr-surface-container bg-hr-surface-container-lowest shadow-2xl"
+            className="glass-strong flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl shadow-2xl"
           >
             {/* Header */}
             <div className="flex items-start justify-between border-b border-hr-surface-container bg-hr-surface-container-low p-6">
@@ -1770,11 +1817,11 @@ export function TasksDailyReportsView({
           role="dialog"
           aria-modal="true"
           onClick={() => setActiveReportModal(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-hr-surface-container-lowest shadow-2xl"
+            className="glass-strong flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl shadow-2xl"
           >
             {/* Header */}
             <div className="flex items-center justify-between bg-hr-surface-container-low p-6">
@@ -1812,18 +1859,18 @@ export function TasksDailyReportsView({
               <div className="grid grid-cols-3 gap-2 rounded-xl bg-hr-surface-container-low p-4">
                 <div>
                   <span className="block text-label-sm text-hr-on-surface-variant">
-                    ساعات العمل المسجلة
+                    تاريخ التقرير
                   </span>
-                  <span className="text-label-lg font-bold text-hr-on-surface">
-                    8 ساعات و15 دقيقة
+                  <span className="text-label-lg font-bold tabular-nums text-hr-on-surface">
+                    {activeReportModal.reportDate}
                   </span>
                 </div>
                 <div>
                   <span className="block text-label-sm text-hr-on-surface-variant">
-                    المهام المنجزة اليوم
+                    وقت الإرسال
                   </span>
                   <span className="text-label-lg font-bold text-hr-tertiary">
-                    3 من أصل 3 مهام
+                    {activeReportModal.sentTime || "—"}
                   </span>
                 </div>
                 <div>
@@ -1836,61 +1883,20 @@ export function TasksDailyReportsView({
                 </div>
               </div>
 
-              {/* Section 1: Accomplishments */}
+              {/* Section 1: Submitted Daily Report Summary */}
               <div>
                 <h4 className="mb-2 flex items-center gap-1.5 text-label-lg font-bold text-hr-primary">
                   <CheckCircle2 size={19} />
-                  الإنجازات والأنشطة المنفذة اليوم:
+                  ملخص التقرير اليومي المرسل:
                 </h4>
-                <ul className="space-y-2 rounded-xl bg-hr-surface-container-low/40 p-4 text-body-sm text-hr-on-surface">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2
-                      size={18}
-                      className="mt-0.5 shrink-0 text-hr-tertiary"
-                    />
-                    <span>
-                      اكتمال ربط واجهة الدفع الرقمي مع بوابة أكاديمية هيومان ريزينج،
-                      واختبار عمليتي شراء تجريبيتين بنجاح تام.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2
-                      size={18}
-                      className="mt-0.5 shrink-0 text-hr-tertiary"
-                    />
-                    <span>
-                      حل مشكلة تزامن مواعيد جلسات الزوم للمدربين في تقويم الطلاب عبر
-                      بروتوكول الـ Webhook.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2
-                      size={18}
-                      className="mt-0.5 shrink-0 text-hr-tertiary"
-                    />
-                    <span>
-                      رفع التحديث البرمجي الجديد للإصدار 2.4.1 إلى خوادم الإنتاج
-                      (Production Server).
-                    </span>
-                  </li>
-                </ul>
-              </div>
-
-              {/* Section 2: Obstacles */}
-              <div>
-                <h4 className="mb-2 flex items-center gap-1.5 text-label-lg font-bold text-hr-error">
-                  <AlertCircle size={19} />
-                  المعوقات أو الاحتياجات التي تعترض سير العمل:
-                </h4>
-                <div className="rounded-xl bg-hr-surface-container-low/40 p-4 text-body-sm text-hr-on-surface">
-                  <p>
-                    لا توجد معوقات تقنية حالية، تم استلام كافة اعتمادات الـ API المطلوبة
-                    من قسم المالية في الوقت المناسب.
-                  </p>
+                <div className="rounded-xl bg-hr-surface-container-low/60 p-4 text-body-sm leading-relaxed text-hr-on-surface whitespace-pre-wrap">
+                  {activeReportModal.summary.trim()
+                    ? activeReportModal.summary
+                    : "لم يتم كتابة تفاصيل إضافية في التقرير."}
                 </div>
               </div>
 
-              {/* Section 3: HR Notes Feedback */}
+              {/* Section 2: HR Notes Feedback */}
               <div>
                 <h4 className="mb-2 flex items-center gap-1.5 text-label-lg font-bold text-hr-on-surface">
                   <NotebookPen size={19} />
@@ -1918,22 +1924,27 @@ export function TasksDailyReportsView({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  disabled={reviewSubmitting}
                   onClick={() =>
-                    triggerToast("تم توجيه استفسار توضيحي للموظف")
+                    void handleReviewReport(
+                      "review",
+                      "تم توجيه استفسار توضيحي للموظف",
+                    )
                   }
-                  className="h-10 rounded-xl bg-hr-surface-container-lowest px-4 text-label-md text-hr-on-surface transition-all hover:bg-hr-surface-container"
+                  className="h-10 rounded-xl bg-hr-surface-container px-4 text-label-md text-hr-on-surface transition-all hover:bg-hr-surface-container-high disabled:opacity-50"
                 >
                   طلب توضيح
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setActiveReportModal(null);
-                    triggerToast(
+                  disabled={reviewSubmitting}
+                  onClick={() =>
+                    void handleReviewReport(
+                      "received",
                       "تم اعتماد التقرير اليومي وتوثيقه في ملف الحضور والإنجاز",
-                    );
-                  }}
-                  className="flex h-10 items-center gap-1.5 rounded-xl bg-hr-tertiary px-5 text-label-md font-bold text-hr-on-tertiary transition-all hover:opacity-90"
+                    )
+                  }
+                  className="flex h-10 items-center gap-1.5 rounded-xl bg-hr-tertiary px-5 text-label-md font-bold text-hr-on-tertiary transition-all hover:opacity-90 disabled:opacity-50"
                 >
                   <BadgeCheck size={18} />
                   <span>اعتماد التقرير رسمياً</span>
@@ -1952,11 +1963,11 @@ export function TasksDailyReportsView({
           role="dialog"
           aria-modal="true"
           onClick={() => setActiveOverdueAction(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-hr-surface-container bg-hr-surface-container-lowest shadow-2xl"
+            className="glass-strong flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl shadow-2xl"
           >
             {/* Header */}
             <div className="flex items-start justify-between border-b border-hr-surface-container bg-hr-surface-container-low p-6">
@@ -2432,11 +2443,11 @@ export function TasksDailyReportsView({
           {/* Backdrop */}
           <div
             onClick={() => setActiveTaskDrawer(null)}
-            className="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
           />
 
           {/* Drawer Panel */}
-          <aside className="absolute top-0 left-0 z-10 flex h-full w-full max-w-md flex-col bg-hr-surface-container-lowest shadow-2xl transition-transform">
+          <aside className="glass-strong absolute top-0 left-0 z-10 flex h-full w-full max-w-md flex-col shadow-2xl transition-transform">
             {/* Drawer Header */}
             <div className="flex items-center justify-between border-b border-hr-surface-container bg-hr-surface-container-low p-6">
               <div>
@@ -2601,9 +2612,9 @@ export function TasksDailyReportsView({
       {toastText && (
         <div
           role="status"
-          className="fixed bottom-6 left-6 z-50 flex items-center gap-3 rounded-xl bg-hr-on-surface px-5 py-3.5 text-white shadow-2xl transition-all"
+          className="glass-strong fixed bottom-6 left-6 z-50 flex items-center gap-3 rounded-xl px-5 py-3.5 text-text-primary shadow-2xl transition-all"
         >
-          <CheckCircle2 size={22} className="text-hr-secondary-fixed" />
+          <CheckCircle2 size={22} className="text-[color:var(--teal-text)]" />
           <span className="text-body-md font-semibold">{toastText}</span>
         </div>
       )}

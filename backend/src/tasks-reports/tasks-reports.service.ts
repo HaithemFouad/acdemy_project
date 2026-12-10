@@ -172,6 +172,8 @@ export class TasksReportsService {
       status: r.status,
       statusLabel: REPORT_BADGE[r.status],
       modalTimeLabel: `${r.reportDate} • ${r.sentTime}`,
+      summary: r.summary ?? "",
+      hrAuditNote: r.hrAuditNote ?? "",
     }));
 
     const complianceRows = users.map((u) => {

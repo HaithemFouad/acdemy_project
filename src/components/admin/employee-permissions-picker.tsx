@@ -58,7 +58,59 @@ const WORKSPACE_DEFAULT_PERMISSIONS = [
   "workspace.leaves.view",
 ];
 
-export function getDefaultPermissionsForRole(roleId: string): string[] {
+function resolveDepartmentKey(department?: string): string | undefined {
+  if (!department) return undefined;
+  const d = department.trim().toLowerCase();
+  if (d === "hr" || d.includes("الموارد البشرية")) return "hr";
+  if (d === "tech" || d === "academics" || d.includes("الأكاديمية") || d.includes("التقنية")) return "tech";
+  if (d === "finance" || d.includes("المالية")) return "finance";
+  if (d === "cs" || d.includes("خدمة العملاء")) return "cs";
+  if (d === "admin" || d.includes("الإدارة")) return "admin";
+  return d;
+}
+
+function getDepartmentLeadDefaults(departmentId?: string): string[] {
+  switch (resolveDepartmentKey(departmentId)) {
+    case "hr":
+      return [...HR_DEFAULT_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS];
+    case "tech":
+      return [...ACADEMICS_DEFAULT_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS];
+    case "finance":
+      return [...FINANCE_DEFAULT_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS];
+    case "cs":
+      return [...CS_DEFAULT_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS];
+    case "admin":
+      return [
+        "overview.view",
+        ...HR_DEFAULT_PERMISSIONS,
+        ...WORKSPACE_DEFAULT_PERMISSIONS,
+      ];
+    default:
+      return [...WORKSPACE_DEFAULT_PERMISSIONS];
+  }
+}
+
+function getDepartmentSectionKeys(departmentId?: string): string[] {
+  switch (resolveDepartmentKey(departmentId)) {
+    case "hr":
+      return ["people", "workspace"];
+    case "tech":
+      return ["academics", "workspace"];
+    case "finance":
+      return ["finance", "workspace"];
+    case "cs":
+      return ["cs", "workspace"];
+    case "admin":
+      return ["overview", "people", "workspace"];
+    default:
+      return ["people", "academics", "finance", "cs", "workspace"];
+  }
+}
+
+export function getDefaultPermissionsForRole(
+  roleId: string,
+  departmentId?: string,
+): string[] {
   switch (roleId) {
     case "ceo":
     case "admin":
@@ -71,13 +123,9 @@ export function getDefaultPermissionsForRole(roleId: string): string[] {
       return [...FINANCE_DEFAULT_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS];
     case "cs":
       return [...CS_DEFAULT_PERMISSIONS, ...WORKSPACE_DEFAULT_PERMISSIONS];
+    case "department_head":
     case "team_lead":
-      return [
-        "people.dashboard.view",
-        "people.tasks_reports.view",
-        "people.attendance.view",
-        ...WORKSPACE_DEFAULT_PERMISSIONS,
-      ];
+      return getDepartmentLeadDefaults(departmentId);
     default:
       return ["people.attendance.view", ...WORKSPACE_DEFAULT_PERMISSIONS];
   }
@@ -85,7 +133,6 @@ export function getDefaultPermissionsForRole(roleId: string): string[] {
 
 const ROLE_SECTION_KEYS: Record<string, string[]> = {
   hr: ["people", "workspace"],
-  team_lead: ["people", "workspace"],
   assist: ["people", "workspace"],
   technical: ["academics", "workspace"],
   accountant: ["finance", "workspace"],
@@ -94,19 +141,24 @@ const ROLE_SECTION_KEYS: Record<string, string[]> = {
 
 export function EmployeePermissionsPicker({
   roleId,
+  departmentId,
   value,
   onChange,
 }: {
   roleId: string;
+  departmentId?: string;
   value: string[];
   onChange: (next: string[]) => void;
 }) {
   const sections = useMemo(() => {
-    const allowedKeys = ROLE_SECTION_KEYS[roleId];
+    const allowedKeys =
+      roleId === "department_head" || roleId === "team_lead"
+        ? getDepartmentSectionKeys(departmentId)
+        : ROLE_SECTION_KEYS[roleId];
     return ADMIN_NAV_SECTIONS.filter(
       (s) => !s.deferred && (!allowedKeys || allowedKeys.includes(s.key)),
     );
-  }, [roleId]);
+  }, [roleId, departmentId]);
 
   const isAllStar = value.includes("*");
 
@@ -159,7 +211,7 @@ export function EmployeePermissionsPicker({
         </div>
         <button
           type="button"
-          onClick={() => onChange(getDefaultPermissionsForRole(roleId))}
+          onClick={() => onChange(getDefaultPermissionsForRole(roleId, departmentId))}
           className="rounded-xl bg-hr-surface-container-low px-3 py-1.5 text-xs font-bold text-hr-primary hover:bg-hr-surface-container cursor-pointer"
         >
           تطبيق الصلاحيات الافتراضية للدور

@@ -40,6 +40,7 @@ import {
 interface BranchOption {
   id: string;
   nameAr: string;
+  type: "physical" | "virtual";
 }
 
 interface DepartmentOption {
@@ -172,7 +173,12 @@ export function EmployeeLoginProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   const branches = useMemo<BranchOption[]>(
-    () => storedBranches.map((b) => ({ id: b.id, nameAr: b.nameAr })),
+    () =>
+      storedBranches.map((b) => ({
+        id: b.id,
+        nameAr: b.nameAr,
+        type: b.type,
+      })),
     [storedBranches],
   );
 
@@ -188,15 +194,19 @@ export function EmployeeLoginProvider({ children }: { children: ReactNode }) {
     [storedDepartments],
   );
 
-  const filteredDepartments = useMemo(() => {
-    if (!branchId) return [];
-    return departments.filter((d) => d.branchId === branchId);
-  }, [departments, branchId]);
-
   const selectedBranch = useMemo(
     () => branches.find((b) => b.id === branchId) ?? null,
     [branches, branchId],
   );
+
+  const filteredDepartments = useMemo(() => {
+    if (!branchId) return [];
+    const byBranch = departments.filter((d) => d.branchId === branchId);
+    if (selectedBranch?.type === "virtual" || byBranch.length === 0) {
+      return departments;
+    }
+    return byBranch;
+  }, [departments, branchId, selectedBranch?.type]);
 
   const selectedDepartment = useMemo(
     () => filteredDepartments.find((d) => d.id === departmentId) ?? null,
@@ -207,14 +217,18 @@ export function EmployeeLoginProvider({ children }: { children: ReactNode }) {
     (nextBranchId: string) => {
       setBranchId(nextBranchId);
       setErrorMessage(null);
-      const stillValid = departments.some(
-        (d) => d.id === departmentId && d.branchId === nextBranchId,
-      );
+      const nextBranch = branches.find((b) => b.id === nextBranchId);
+      const byBranch = departments.filter((d) => d.branchId === nextBranchId);
+      const available =
+        nextBranch?.type === "virtual" || byBranch.length === 0
+          ? departments
+          : byBranch;
+      const stillValid = available.some((d) => d.id === departmentId);
       if (!stillValid) {
         setDepartmentId("");
       }
     },
-    [departments, departmentId],
+    [branches, departments, departmentId],
   );
 
   const selectDepartment = useCallback((nextDepartmentId: string) => {
