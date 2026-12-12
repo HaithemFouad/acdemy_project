@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
+import { BranchAssignmentsModule } from "../branch-assignments/branch-assignments.module";
+import { LatePermissionsModule } from "../late-permissions/late-permissions.module";
 import {
   AttendanceLog,
   AttendanceLogSchema,
@@ -11,6 +13,8 @@ import { AttendanceService } from "./attendance.service";
 
 @Module({
   imports: [
+    BranchAssignmentsModule,
+    LatePermissionsModule,
     MongooseModule.forFeature([
       { name: AttendanceLog.name, schema: AttendanceLogSchema },
       { name: Branch.name, schema: BranchSchema },

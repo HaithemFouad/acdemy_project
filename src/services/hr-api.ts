@@ -82,6 +82,7 @@ export interface ApiBranch {
 export interface ApiDepartment {
   id: string;
   nameAr: string;
+  nameEn?: string;
   branchId: string;
   managerId: string | null;
   managerName: string;

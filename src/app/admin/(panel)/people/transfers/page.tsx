@@ -17,13 +17,8 @@ import {
   saveDepartments,
   useDepartmentsStore,
 } from "@/services/departments-store";
-import {
-  hrApiFetch,
-  type ApiBranch,
-  type ApiDepartment,
-  type ApiEmployee,
-  type ApiTransfer,
-} from "@/services/hr-api";
+import { hrApiFetch, type ApiBranch, type ApiDepartment, type ApiEmployee, type ApiTransfer } from "@/services/hr-api";
+import { TemporaryBranchAssignmentsSection } from "./temporary-branch-assignments-section";
 
 export default function EmployeeTransfersPage() {
   const branches = useBranchesStore();
@@ -355,6 +350,11 @@ export default function EmployeeTransfersPage() {
           </div>
         )}
       </div>
+
+      <TemporaryBranchAssignmentsSection
+        employees={staffDirectory}
+        branches={branches}
+      />
     </div>
   );
 }

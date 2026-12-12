@@ -1,6 +1,7 @@
 import {
   ForbiddenException,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -8,6 +9,9 @@ import { JwtService } from "@nestjs/jwt";
 import { InjectModel } from "@nestjs/mongoose";
 import * as bcrypt from "bcryptjs";
 import { Model } from "mongoose";
+import { AfterHoursService } from "../after-hours/after-hours.service";
+import { BranchAssignmentsService } from "../branch-assignments/branch-assignments.service";
+import { LatePermissionsService } from "../late-permissions/late-permissions.service";
 import {
   AttendanceLog,
   AttendanceLogDocument,
@@ -30,6 +34,12 @@ export class AuthService {
     private readonly logModel: Model<AttendanceLogDocument>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    @Optional()
+    private readonly branchAssignmentsService?: BranchAssignmentsService,
+    @Optional()
+    private readonly afterHoursService?: AfterHoursService,
+    @Optional()
+    private readonly latePermissionsService?: LatePermissionsService,
   ) {}
 
   async login(
@@ -57,8 +67,17 @@ export class AuthService {
       throw new UnauthorizedException("بيانات الدخول غير صحيحة.");
     }
 
+    let afterHoursSession = false;
+
     if (user.roleId !== "ceo") {
-      if (branchId && branchId.trim() && user.branchId !== branchId.trim()) {
+      const effectiveBranchInfo = this.branchAssignmentsService
+        ? await this.branchAssignmentsService.getEffectiveBranchId(
+            String(user._id),
+          )
+        : null;
+      const effectiveBranchId = effectiveBranchInfo?.branchId ?? user.branchId;
+
+      if (branchId && branchId.trim() && effectiveBranchId !== branchId.trim()) {
         throw new ForbiddenException(
           "أنت غير مسجل في هذا الفرع. يرجى اختيار الفرع الصحيح الخاص بك.",
         );
@@ -74,101 +93,160 @@ export class AuthService {
       }
 
       const [branch, dept] = await Promise.all([
-        this.branchModel.findOne({ branchId: user.branchId }).lean(),
+        this.branchModel.findOne({ branchId: effectiveBranchId }).lean(),
         this.deptModel.findOne({ departmentId: user.departmentId }).lean(),
       ]);
 
-      let distanceMeters = 0;
+      const tz = branch?.timezone ?? "Africa/Cairo";
+      const { dateKey, minutesNow } = this.getBranchTimeInfo(tz);
+      const shiftStartHHmm = dept?.shiftStartHHmm ?? "11:00";
+      const shiftStart = this.parseHHmm(shiftStartHHmm);
+      const earlyMinutes = dept?.earlyCheckInMinutes ?? 30;
+      const earliestAllowed = shiftStart - earlyMinutes;
+      const graceMinutes = dept?.graceMinutes ?? 10;
+      const approvedLateMinutes = this.latePermissionsService
+        ? await this.latePermissionsService.getApprovedMinutesForDate(
+            String(user._id),
+            dateKey,
+          )
+        : 0;
+      const cutoff = shiftStart + graceMinutes + approvedLateMinutes;
 
-      if (user.workMode === "office" && branch && branch.type === "physical") {
-        const allowedIps = (branch.allowedIps ?? [])
-          .map((ip) => ip.trim())
-          .filter(Boolean);
+      const existingLog =
+        user.attendanceRequired !== false
+          ? await this.logModel
+              .findOne({ employeeId: String(user._id), dateKey })
+              .lean()
+          : null;
 
-        if (allowedIps.length > 0) {
-          const normalizedIp = (clientIp ?? "").trim();
-          const ipAllowed =
-            Boolean(normalizedIp) &&
-            allowedIps.some((pattern) =>
-              pattern.endsWith("*")
-                ? normalizedIp.startsWith(pattern.slice(0, -1))
-                : normalizedIp === pattern,
-            );
+      const outsideRegularWindow =
+        user.attendanceRequired !== false &&
+        !existingLog &&
+        (minutesNow < earliestAllowed || minutesNow > cutoff);
 
-          if (!ipAllowed) {
-            throw new ForbiddenException(
-              "لا يمكنك تسجيل الدخول من خارج شبكة الفرع (عنوان الشبكة الحالي غير مصرح به لهذا الفرع).",
-            );
+      if (outsideRegularWindow) {
+        const afterHoursPerm = this.afterHoursService
+          ? await this.afterHoursService.findActivePermission(
+              String(user._id),
+              new Date(),
+            )
+          : null;
+
+        if (afterHoursPerm) {
+          afterHoursSession = true;
+          if (this.afterHoursService) {
+            await this.afterHoursService.recordLoginAudit({
+              employeeId: String(user._id),
+              employeeName: user.fullName,
+              email: user.email,
+              mode: "after_hours_permission",
+              permissionId: String(afterHoursPerm._id),
+              ipAddress: clientIp ?? "",
+              branchId: effectiveBranchId,
+              attendanceTouched: false,
+              note: "دخول مصرح به بعد ساعات العمل الرسمية — لم يتم تسجيل أو تعديل الحضور.",
+            });
           }
-        }
-
-        if (lat === undefined || lng === undefined) {
+        } else if (minutesNow < earliestAllowed) {
           throw new ForbiddenException(
-            "يرجى تفعيل صلاحية الموقع الجغرافي في المتصفح لتسجيل الدخول من مقر الفرع.",
+            `لا يمكنك تسجيل الدخول قبل موعد الحضور المحدد (${shiftStartHHmm} بتوقيت ${tz === "Africa/Cairo" ? "القاهرة" : tz} — يبدأ التسجيل من الساعة ${this.formatMinutesHHmm(earliestAllowed)}).`,
           );
-        }
-
-        distanceMeters = this.haversineMeters(
-          lat,
-          lng,
-          branch.lat,
-          branch.lng,
-        );
-        if (distanceMeters > branch.radiusMeters) {
+        } else {
           throw new ForbiddenException(
-            `أنت خارج نطاق الموقع الجغرافي للفرع (${distanceMeters}م من أصل ${branch.radiusMeters}م المسموح بها).`,
+            `انتهت فترة السماح لتسجيل الدخول اليوم (آخر موعد ${this.formatMinutesHHmm(cutoff)}). يرجى التواصل مع الموارد البشرية.`,
           );
         }
       }
 
-      if (user.attendanceRequired !== false) {
-        const tz = branch?.timezone ?? "Africa/Cairo";
-        const { dateKey, minutesNow } = this.getBranchTimeInfo(tz);
-        const shiftStartHHmm = dept?.shiftStartHHmm ?? "11:00";
-        const shiftStart = this.parseHHmm(shiftStartHHmm);
-        const earlyMinutes = dept?.earlyCheckInMinutes ?? 30;
-        const earliestAllowed = shiftStart - earlyMinutes;
-        const graceMinutes = dept?.graceMinutes ?? 10;
-        const cutoff = shiftStart + graceMinutes;
+      if (!afterHoursSession) {
+        let distanceMeters = 0;
 
-        const existingLog = await this.logModel
-          .findOne({ employeeId: String(user._id), dateKey })
-          .lean();
+        if (user.workMode === "office" && branch && branch.type === "physical") {
+          const allowedIps = (branch.allowedIps ?? [])
+            .map((ip) => ip.trim())
+            .filter(Boolean);
 
-        if (!existingLog) {
-          if (minutesNow < earliestAllowed) {
+          if (allowedIps.length > 0) {
+            const normalizedIp = (clientIp ?? "").trim();
+            const ipAllowed =
+              Boolean(normalizedIp) &&
+              allowedIps.some((pattern) =>
+                pattern.endsWith("*")
+                  ? normalizedIp.startsWith(pattern.slice(0, -1))
+                  : normalizedIp === pattern,
+              );
+
+            if (!ipAllowed) {
+              throw new ForbiddenException(
+                "لا يمكنك تسجيل الدخول من خارج شبكة الفرع (عنوان الشبكة الحالي غير مصرح به لهذا الفرع).",
+              );
+            }
+          }
+
+          if (lat === undefined || lng === undefined) {
             throw new ForbiddenException(
-              `لا يمكنك تسجيل الدخول قبل موعد الحضور المحدد (${shiftStartHHmm} بتوقيت ${tz === "Africa/Cairo" ? "القاهرة" : tz} — يبدأ التسجيل من الساعة ${this.formatMinutesHHmm(earliestAllowed)}).`,
+              "يرجى تفعيل صلاحية الموقع الجغرافي في المتصفح لتسجيل الدخول من مقر الفرع.",
             );
           }
 
-          if (minutesNow > cutoff) {
+          distanceMeters = this.haversineMeters(
+            lat,
+            lng,
+            branch.lat,
+            branch.lng,
+          );
+          if (distanceMeters > branch.radiusMeters) {
             throw new ForbiddenException(
-              `انتهت فترة السماح لتسجيل الدخول اليوم (آخر موعد ${this.formatMinutesHHmm(cutoff)}). يرجى التواصل مع الموارد البشرية.`,
+              `أنت خارج نطاق الموقع الجغرافي للفرع (${distanceMeters}م من أصل ${branch.radiusMeters}م المسموح بها).`,
             );
           }
+        }
 
-          const lateMinutes = Math.max(0, minutesNow - shiftStart);
+        if (user.attendanceRequired !== false && !existingLog) {
+          const rawLateMinutes = Math.max(0, minutesNow - shiftStart);
+          const lateMinutes = Math.max(0, rawLateMinutes - approvedLateMinutes);
           await this.logModel.create({
             employeeId: String(user._id),
             employeeCode: user.code,
             employeeName: user.fullName,
-            branchId: user.branchId,
+            branchId: effectiveBranchId,
             departmentId: user.departmentId,
             dateKey,
             checkInAt: new Date(),
             lateMinutes,
+            rawLateMinutes,
+            excusedLateMinutes: approvedLateMinutes,
             checkInDistanceMeters: distanceMeters,
             outcome: lateMinutes > 0 ? "accepted_late" : "accepted_on_time",
+          });
+        }
+
+        if (this.afterHoursService) {
+          await this.afterHoursService.recordLoginAudit({
+            employeeId: String(user._id),
+            employeeName: user.fullName,
+            email: user.email,
+            mode: "regular_shift",
+            ipAddress: clientIp ?? "",
+            branchId: effectiveBranchId,
+            attendanceTouched:
+              user.attendanceRequired !== false && !existingLog,
           });
         }
       }
     }
 
-    const tokens = await this.issueTokenPair(user, "web_admin");
+    const tokens = await this.issueTokenPair(
+      user,
+      "web_admin",
+      afterHoursSession,
+    );
     return {
       ...tokens,
-      user: this.sanitizeUser(user),
+      user: {
+        ...this.sanitizeUser(user),
+        afterHoursSession,
+      },
     };
   }
 
@@ -251,18 +329,38 @@ export class AuthService {
       throw new UnauthorizedException("تم إلغاء جلسة التجديد.");
     }
 
-    const tokens = await this.issueTokenPair(user, expectedAudience);
+    const afterHoursSession = Boolean(payload.afterHoursSession);
+    const tokens = await this.issueTokenPair(
+      user,
+      expectedAudience,
+      afterHoursSession,
+    );
     return {
       ...tokens,
-      user: this.sanitizeUser(user),
+      user: {
+        ...this.sanitizeUser(user),
+        afterHoursSession,
+      },
     };
   }
 
-  async logoutWeb(userId: string) {
+  async logoutWeb(userId: string, afterHoursSession = false) {
     const user = await this.userModel.findById(userId).exec();
-    if (user && user.roleId !== "ceo" && user.attendanceRequired !== false) {
+    if (
+      user &&
+      !afterHoursSession &&
+      user.roleId !== "ceo" &&
+      user.attendanceRequired !== false
+    ) {
+      const effectiveBranchInfo = this.branchAssignmentsService
+        ? await this.branchAssignmentsService.getEffectiveBranchId(
+            String(user._id),
+          )
+        : null;
+      const effectiveBranchId = effectiveBranchInfo?.branchId ?? user.branchId;
+
       const [branch, dept] = await Promise.all([
-        this.branchModel.findOne({ branchId: user.branchId }).lean(),
+        this.branchModel.findOne({ branchId: effectiveBranchId }).lean(),
         this.deptModel.findOne({ departmentId: user.departmentId }).lean(),
       ]);
       const tz = branch?.timezone ?? "Africa/Cairo";
@@ -327,12 +425,17 @@ export class AuthService {
     return { dateKey, minutesNow: hour * 60 + minute };
   }
 
-  private async issueTokenPair(user: UserDocument, aud: TokenAudience) {
+  private async issueTokenPair(
+    user: UserDocument,
+    aud: TokenAudience,
+    afterHoursSession = false,
+  ) {
     const payload: JwtPayload = {
       sub: String(user._id),
       email: user.email,
       roleId: user.roleId,
       aud,
+      afterHoursSession,
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {

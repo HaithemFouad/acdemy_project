@@ -122,10 +122,14 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Post("logout")
   async logout(
-    @Req() req: Request & { user: { userId: string } },
+    @Req()
+    req: Request & { user: { userId: string; afterHoursSession?: boolean } },
     @Res({ passthrough: true }) res: Response,
   ) {
-    await this.authService.logoutWeb(req.user.userId);
+    await this.authService.logoutWeb(
+      req.user.userId,
+      Boolean(req.user.afterHoursSession),
+    );
     res.clearCookie("hra_access_token", { path: "/" });
     res.clearCookie("hra_refresh_token", { path: "/" });
     return { ok: true };

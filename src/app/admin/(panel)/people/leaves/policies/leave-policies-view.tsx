@@ -41,7 +41,7 @@ const card =
   "rounded-2xl bg-hr-surface-container-lowest shadow-[0_4px_20px_-2px_rgba(109,58,240,0.06)]";
 const field =
   "h-11 w-full rounded-xl bg-hr-surface-container-low px-3 text-body-md text-hr-on-surface focus:outline-none focus:ring-2 focus:ring-hr-primary/20";
-const TYPES = Object.keys(LEAVE_TYPES) as LeaveType[];
+const TYPES: LeaveType[] = ["regular", "casual", "sick", "unpaid"];
 
 export function LeavePoliciesView({
   initialPolicies,
@@ -146,6 +146,12 @@ function PolicyCard({
   const [mode, setMode] = useState<SalaryEffect["mode"]>("none");
   const [percent, setPercent] = useState("50");
   const [from, setFrom] = useState("");
+  const [carryOverEnabled, setCarryOverEnabled] = useState(
+    Boolean(current?.carryOverEnabled),
+  );
+  const [maxCarryOverDays, setMaxCarryOverDays] = useState(
+    String(current?.maxCarryOverDays ?? 5),
+  );
   const [submitted, setSubmitted] = useState(false);
 
   const error = !from
@@ -170,6 +176,12 @@ function PolicyCard({
           leaveType: type,
           salaryEffect: effect,
           effectiveFrom: from,
+          ...(type === "regular"
+            ? {
+                carryOverEnabled,
+                maxCarryOverDays: Math.max(0, Number(maxCarryOverDays) || 0),
+              }
+            : {}),
         }),
       });
       if (Array.isArray(res.policies)) {
@@ -254,6 +266,31 @@ function PolicyCard({
               onChange={(e) => setFrom(e.target.value)}
             />
           </label>
+          {type === "regular" && (
+            <div className="flex flex-wrap items-center gap-4 sm:col-span-3 rounded-xl bg-hr-surface-container-low/60 p-3">
+              <label className="flex items-center gap-2 text-label-md text-hr-on-surface cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={carryOverEnabled}
+                  onChange={(e) => setCarryOverEnabled(e.target.checked)}
+                />
+                <span>تفعيل ترحيل الرصيد المتبقي للسنة التالية</span>
+              </label>
+              {carryOverEnabled && (
+                <label className="flex items-center gap-2 text-label-md text-hr-on-surface">
+                  <span>الحد الأقصى للترحيل (أيام، 0 = بلا حد):</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={30}
+                    value={maxCarryOverDays}
+                    onChange={(e) => setMaxCarryOverDays(e.target.value)}
+                    className="h-9 w-20 rounded-lg bg-hr-surface-container px-2 text-center"
+                  />
+                </label>
+              )}
+            </div>
+          )}
           {submitted && error && (
             <p
               role="alert"

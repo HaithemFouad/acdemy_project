@@ -25,6 +25,12 @@ export const HR_ALL_PERMISSIONS: string[] = [
   "people.tasks_reports.view",
   "people.teacher_affairs.view",
   "people.advances.view",
+  "people.after_hours.view",
+  "people.after_hours.manage",
+  "people.late_permissions.view",
+  "people.late_permissions.manage",
+  "people.leaves.approve",
+  "people.leaves.manage_policies",
 ];
 
 export const ACADEMICS_ALL_PERMISSIONS: string[] = [
@@ -62,6 +68,8 @@ export const WORKSPACE_DEFAULT_PERMISSIONS: string[] = [
   "workspace.tasks.view",
   "workspace.advances.view",
   "workspace.leaves.view",
+  "workspace.late_permissions.view",
+  "workspace.branch_assignments.view",
 ];
 
 export function getDepartmentLeadPermissions(departmentId?: string | null): string[] {

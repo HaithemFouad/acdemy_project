@@ -22,6 +22,8 @@ const BASIC_WORKSPACE_PERMISSIONS: PermissionKey[] = [
   "workspace.tasks.view",
   "workspace.advances.view",
   "workspace.leaves.view",
+  "workspace.late_permissions.view",
+  "workspace.branch_assignments.view",
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {

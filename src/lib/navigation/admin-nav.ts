@@ -74,6 +74,20 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
         requiredPermission: "workspace.leaves.view",
         phase: "P1",
       },
+      {
+        key: "ws-late-permissions",
+        label: "إذن التأخير الشهري",
+        href: "/admin/workspace/late-permissions",
+        requiredPermission: "workspace.late_permissions.view",
+        phase: "P1",
+      },
+      {
+        key: "ws-branch-assignments",
+        label: "تكليفات الفروع المؤقتة",
+        href: "/admin/workspace/branch-assignments",
+        requiredPermission: "workspace.branch_assignments.view",
+        phase: "P1",
+      },
     ],
   },
   {
@@ -94,6 +108,8 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
       { key: "hr-tasks", label: "المهام والتقارير اليومية", href: "/admin/people/tasks-reports", requiredPermission: "people.tasks_reports.view", phase: "P1" },
       { key: "hr-teachers", label: "شؤون المعلمين", href: "/admin/people/teacher-affairs", requiredPermission: "people.teacher_affairs.view", phase: "P1" },
       { key: "hr-adv", label: "السلف الوظيفية", href: "/admin/people/advances", requiredPermission: "people.advances.view", phase: "P1" },
+      { key: "hr-after-hours", label: "الدخول بعد الدوام", href: "/admin/people/after-hours", requiredPermission: "people.after_hours.view", phase: "P1" },
+      { key: "hr-late-permissions", label: "إعدادات إذن التأخير", href: "/admin/people/late-permissions", requiredPermission: "people.late_permissions.view", phase: "P1" },
     ],
   },
   {

@@ -34,6 +34,7 @@ export class DepartmentsService {
     return depts.map((d) => ({
       id: d.departmentId,
       nameAr: d.nameAr,
+      nameEn: d.nameEn || "",
       branchId: d.branchId,
       managerId: d.managerName ? `mgr_${d.departmentId}` : null,
       managerName: d.managerName || "غير محدد",
@@ -60,9 +61,16 @@ export class DepartmentsService {
     }
 
     const departmentId = `dept_${Date.now().toString(36)}`;
+    const nameEn = dto.nameEn?.trim() ?? "";
+    if (nameEn && !/^[A-Za-z]/.test(nameEn)) {
+      throw new BadRequestException(
+        "الاسم الإنجليزي للقسم يجب أن يبدأ بحرف إنجليزي.",
+      );
+    }
     const created = await this.deptModel.create({
       departmentId,
       nameAr: dto.nameAr.trim(),
+      nameEn,
       branchId: dto.branchId,
       managerName: dto.managerName?.trim() ?? "",
       shiftStartHHmm: dto.shiftStartHHmm,
@@ -75,6 +83,7 @@ export class DepartmentsService {
     return {
       id: created.departmentId,
       nameAr: created.nameAr,
+      nameEn: created.nameEn || "",
       branchId: created.branchId,
       managerId: created.managerName ? `mgr_${created.departmentId}` : null,
       managerName: created.managerName || "غير محدد",
@@ -100,12 +109,20 @@ export class DepartmentsService {
       throw new NotFoundException("الفرع المحدد غير موجود.");
     }
 
+    const nameEn = dto.nameEn?.trim() ?? "";
+    if (nameEn && !/^[A-Za-z]/.test(nameEn)) {
+      throw new BadRequestException(
+        "الاسم الإنجليزي للقسم يجب أن يبدأ بحرف إنجليزي.",
+      );
+    }
+
     const updated = await this.deptModel
       .findOneAndUpdate(
         { departmentId },
         {
           $set: {
             nameAr: dto.nameAr.trim(),
+            ...(dto.nameEn !== undefined ? { nameEn } : {}),
             branchId: dto.branchId,
             managerName: dto.managerName?.trim() ?? "",
             shiftStartHHmm: dto.shiftStartHHmm,
@@ -126,6 +143,7 @@ export class DepartmentsService {
     return {
       id: updated.departmentId,
       nameAr: updated.nameAr,
+      nameEn: updated.nameEn || "",
       branchId: updated.branchId,
       managerId: updated.managerName ? `mgr_${updated.departmentId}` : null,
       managerName: updated.managerName || "غير محدد",

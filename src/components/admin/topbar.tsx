@@ -20,6 +20,7 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
   const access = useAccess();
   const isCeo = access.isAuthenticated && access.roleId === "ceo";
   const [checkOutUnlocked, setCheckOutUnlocked] = useState(false);
+  const [afterHoursSession, setAfterHoursSession] = useState(false);
   const [shiftEndHHmm, setShiftEndHHmm] = useState<string>("20:00");
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -29,13 +30,22 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
     let active = true;
 
     const loadStatus = () => {
+      hrApiFetch<{ user?: { afterHoursSession?: boolean } }>("/auth/me")
+        .then((res) => {
+          if (active && res?.user?.afterHoursSession) {
+            setAfterHoursSession(true);
+            setCheckOutUnlocked(true);
+          }
+        })
+        .catch(() => {});
+
       hrApiFetch<{
         checkOutUnlocked?: boolean;
         schedule?: { shiftEndHHmm?: string };
       }>("/attendance/status")
         .then((res) => {
           if (!active) return;
-          setCheckOutUnlocked(Boolean(res.checkOutUnlocked));
+          if (res.checkOutUnlocked) setCheckOutUnlocked(true);
           if (res.schedule?.shiftEndHHmm) {
             setShiftEndHHmm(res.schedule.shiftEndHHmm);
           }
@@ -134,8 +144,8 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
               {access.roleLabel}
             </div>
           </div>
-          <Badge variant="primary" className="hidden md:inline-flex">
-            {isCeo ? "CEO" : "RTL"}
+          <Badge variant={afterHoursSession ? "secondary" : "primary"} className="hidden md:inline-flex">
+            {isCeo ? "CEO" : afterHoursSession ? "بعد الدوام" : "RTL"}
           </Badge>
           {isCeo ? (
             <button

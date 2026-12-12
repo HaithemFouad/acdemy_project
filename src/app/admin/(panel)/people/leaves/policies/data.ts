@@ -14,6 +14,8 @@ export interface Policy {
   id: string;
   leaveType: LeaveType;
   salaryEffect: SalaryEffect;
+  carryOverEnabled?: boolean;
+  maxCarryOverDays?: number;
   effectiveFrom: string; // yyyy-mm-dd
   effectiveTo: string | null; // null = in force
 }

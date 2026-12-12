@@ -29,6 +29,15 @@ export class AttendanceLog {
   @Prop({ default: 0 })
   lateMinutes: number;
 
+  @Prop({ default: 0 })
+  rawLateMinutes: number;
+
+  @Prop({ default: 0 })
+  excusedLateMinutes: number;
+
+  @Prop({ type: String, default: null })
+  approvedLatePermissionId: string | null;
+
   @Prop({ required: true, default: "accepted_on_time" })
   outcome: string;
 

@@ -15,6 +15,15 @@ export class User {
   fullName: string;
 
   @Prop({ type: String, default: "", trim: true })
+  firstNameEn?: string;
+
+  @Prop({ type: String, default: "", trim: true })
+  secondNameEn?: string;
+
+  @Prop({ type: String, default: "", trim: true })
+  thirdNameEn?: string;
+
+  @Prop({ type: String, default: "", trim: true })
   phone: string;
 
   @Prop({ type: String, default: "", trim: true })

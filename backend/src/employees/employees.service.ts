@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -6,7 +7,8 @@ import {
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import * as bcrypt from "bcryptjs";
-import { randomBytes, randomInt } from "crypto";
+import { randomBytes } from "crypto";
+import { AuditService } from "../audit/audit.service";
 import { Model, Types } from "mongoose";
 import {
   resolveDashboardRoute,
@@ -50,7 +52,48 @@ export class EmployeesService {
     @InjectModel(EmployeeTransfer.name)
     private readonly transferModel: Model<EmployeeTransferDocument>,
     private readonly mailService: MailService,
+    private readonly auditService: AuditService,
   ) {}
+
+  private async generateEmployeeCode(
+    deptNameEn: string,
+    firstNameEn: string,
+    secondNameEn: string,
+    thirdNameEn: string,
+  ): Promise<string> {
+    const cleanDept = deptNameEn.trim().toUpperCase();
+    const d = cleanDept[0];
+    const a = firstNameEn.trim().toUpperCase()[0];
+    const b = secondNameEn.trim().toUpperCase()[0];
+    const c = thirdNameEn.trim().toUpperCase()[0];
+
+    if (
+      !/^[A-Z]$/.test(d ?? "") ||
+      !/^[A-Z]$/.test(a ?? "") ||
+      !/^[A-Z]$/.test(b ?? "") ||
+      !/^[A-Z]$/.test(c ?? "")
+    ) {
+      throw new BadRequestException(
+        "تعذر توليد الرقم الوظيفي: تأكد من إدخال الاسم الإنجليزي للقسم والأسماء الثلاثة بحروف إنجليزية.",
+      );
+    }
+
+    const pos = (ch: string) => String(ch.charCodeAt(0) - 64);
+    const baseCode = `${d}-${a}${b}${c}-${pos(a)}${pos(b)}${pos(c)}`;
+
+    const exists = await this.userModel.exists({ code: baseCode });
+    if (!exists) return baseCode;
+
+    let suffix = 2;
+    while (suffix < 10000) {
+      const candidate = `${baseCode}-${suffix}`;
+      if (!(await this.userModel.exists({ code: candidate }))) {
+        return candidate;
+      }
+      suffix += 1;
+    }
+    throw new ConflictException("تعذر توليد رقم وظيفي فريد.");
+  }
 
   private formatEmployee(
     u: User & { _id: unknown; createdAt?: Date },
@@ -313,7 +356,6 @@ export class EmployeesService {
 
     const tempPassword = `HRA-${randomBytes(6).toString("hex")}`;
     const passwordHash = await bcrypt.hash(tempPassword, 10);
-    const code = `EMP-${randomInt(1000, 9999)}`;
 
     const [branchExists, dept] = await Promise.all([
       this.branchModel.exists({ branchId: dto.branchId }),
@@ -325,6 +367,22 @@ export class EmployeesService {
     if (!dept) {
       throw new NotFoundException("القسم المحدد غير موجود.");
     }
+
+    const FALLBACK_DEPT_EN: Record<string, string> = {
+      hr: "Human Resources",
+      tech: "Technical",
+      finance: "Accounting",
+      cs: "Customer Service",
+      admin: "Administration",
+    };
+    const deptNameEn =
+      dept.nameEn?.trim() || FALLBACK_DEPT_EN[dept.departmentId] || "";
+    const code = await this.generateEmployeeCode(
+      deptNameEn,
+      dto.firstNameEn,
+      dto.secondNameEn,
+      dto.thirdNameEn,
+    );
 
     if (dto.isDepartmentLead && dept) {
       await this.deptModel.updateOne(
@@ -351,23 +409,69 @@ export class EmployeesService {
       return [...WORKSPACE_DEFAULT_PERMISSIONS];
     })();
 
-    const created = await this.userModel.create({
-      email,
-      passwordHash,
-      fullName: dto.fullName.trim(),
-      phone: dto.phone?.trim() ?? "",
-      jobTitle: dto.jobTitle?.trim() ?? "",
-      team: dto.team?.trim() ? dto.team.trim() : null,
-      hiredAt: new Date(),
-      code,
-      roleId: dto.roleId,
-      branchId: dto.branchId,
-      departmentId: dto.departmentId,
-      workMode: dto.workMode,
-      dashboardRoute: resolveDashboardRoute(dto.roleId, resolvedPermissions),
-      permissions: resolvedPermissions,
-      isActive: true,
-      mustChangePassword: true,
+    let created: UserDocument | null = null;
+    let currentCode = code;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      try {
+        created = await this.userModel.create({
+          email,
+          passwordHash,
+          fullName: dto.fullName.trim(),
+          firstNameEn: dto.firstNameEn.trim(),
+          secondNameEn: dto.secondNameEn.trim(),
+          thirdNameEn: dto.thirdNameEn.trim(),
+          phone: dto.phone?.trim() ?? "",
+          jobTitle: dto.jobTitle?.trim() ?? "",
+          team: dto.team?.trim() ? dto.team.trim() : null,
+          hiredAt: new Date(),
+          code: currentCode,
+          roleId: dto.roleId,
+          branchId: dto.branchId,
+          departmentId: dto.departmentId,
+          workMode: dto.workMode,
+          dashboardRoute: resolveDashboardRoute(dto.roleId, resolvedPermissions),
+          permissions: resolvedPermissions,
+          isActive: true,
+          mustChangePassword: true,
+        });
+        break;
+      } catch (err: unknown) {
+        const mongoErr = err as { code?: number; keyPattern?: Record<string, unknown>; message?: string };
+        const isCodeDup =
+          mongoErr?.code === 11000 &&
+          (Boolean(mongoErr.keyPattern?.code) ||
+            (mongoErr.message ?? "").includes("code"));
+        if (!isCodeDup || attempt === 9) {
+          throw err;
+        }
+        currentCode = await this.generateEmployeeCode(
+          deptNameEn,
+          dto.firstNameEn,
+          dto.secondNameEn,
+          dto.thirdNameEn,
+        );
+      }
+    }
+    if (!created) {
+      throw new ConflictException("تعذر إنشاء الموظف بسبب تكرار الرقم الوظيفي.");
+    }
+
+    await this.auditService.record({
+      actorId: callerRoleId,
+      actorName: callerRoleId,
+      actorRole: callerRoleId,
+      module: "employee_id",
+      actionType: "create",
+      targetEmployeeId: String(created._id),
+      targetEmployeeName: created.fullName,
+      relatedEntityId: String(created._id),
+      updatedValue: {
+        code: created.code,
+        departmentId: created.departmentId,
+        firstNameEn: created.firstNameEn,
+        secondNameEn: created.secondNameEn,
+        thirdNameEn: created.thirdNameEn,
+      },
     });
 
     const emailDelivery =

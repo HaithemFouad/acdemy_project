@@ -11,7 +11,7 @@ import {
 } from "@nestjs/common";
 import { AllowedAudiences, AudienceGuard } from "../auth/audience.guard";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { Roles, RolesGuard } from "../auth/roles.guard";
+import { RequirePermissions, Roles, RolesGuard } from "../auth/roles.guard";
 import {
   CreateLeavePolicyDto,
   CreateLeaveRequestDto,
@@ -42,19 +42,27 @@ export class LeavesController {
 
   @UseGuards(RolesGuard)
   @Roles("ceo", "hr")
+  @RequirePermissions("people.leaves.approve")
   @Patch("decide")
   async decideRequests(
-    @Req() req: { user: { fullName: string } },
+    @Req() req: { user: { userId: string; fullName: string } },
     @Body() dto: DecideLeaveRequestsDto,
   ) {
-    return this.leavesService.decideRequests(dto, req.user.fullName);
+    return this.leavesService.decideRequests(
+      dto,
+      req.user.fullName,
+      req.user.userId,
+    );
   }
 
   @UseGuards(RolesGuard)
   @Roles("ceo", "hr")
   @Patch(":id/cancel")
-  async cancelRequest(@Param("id") id: string) {
-    return this.leavesService.cancelRequest(id);
+  async cancelRequest(
+    @Param("id") id: string,
+    @Req() req: { user: { userId: string; fullName: string } },
+  ) {
+    return this.leavesService.cancelRequest(id, req.user.userId, req.user.fullName);
   }
 
   @UseGuards(RolesGuard)
@@ -69,6 +77,7 @@ export class LeavesController {
 
   @UseGuards(RolesGuard)
   @Roles("ceo", "hr")
+  @RequirePermissions("people.leaves.manage_policies")
   @Post("policies")
   async createPolicy(
     @Req() req: { user: { fullName: string } },
@@ -82,9 +91,22 @@ export class LeavesController {
   @Patch("balances/:id")
   async updateBalance(
     @Param("id") id: string,
+    @Req() req: { user: { userId: string; fullName: string } },
     @Body() dto: UpdateLeaveBalanceDto,
   ) {
-    return this.leavesService.updateBalance(id, dto.entitled);
+    return this.leavesService.updateBalance(
+      id,
+      dto.entitled,
+      req.user.userId,
+      req.user.fullName,
+    );
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles("ceo", "hr")
+  @Get("balance-history")
+  async getBalanceHistory(@Query("employeeId") employeeId?: string) {
+    return this.leavesService.getBalanceHistory(employeeId);
   }
 
   @Get("my")
@@ -97,7 +119,13 @@ export class LeavesController {
     @Req() req: { user: { userId: string } },
     @Body()
     body: {
-      leaveType: "annual" | "sick" | "emergency" | "unpaid";
+      leaveType:
+        | "regular"
+        | "casual"
+        | "sick"
+        | "unpaid"
+        | "annual"
+        | "emergency";
       startDate: string;
       endDate: string;
       reason?: string;
@@ -110,5 +138,17 @@ export class LeavesController {
       endDate: body.endDate,
       reason: body.reason,
     });
+  }
+
+  @Patch("my/:id/cancel")
+  async cancelMyLeave(
+    @Param("id") id: string,
+    @Req() req: { user: { userId: string; fullName: string } },
+  ) {
+    return this.leavesService.cancelMyRequest(
+      id,
+      req.user.userId,
+      req.user.fullName,
+    );
   }
 }

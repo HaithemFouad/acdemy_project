@@ -74,7 +74,7 @@ export function LeaveRequestsView({
   const [employees, setEmployees] = useState<ApiEmployee[]>([]);
   const [newReq, setNewReq] = useState({
     employeeId: "",
-    leaveType: "annual" as LeaveType,
+    leaveType: "regular" as LeaveType,
     startDate: new Date().toISOString().slice(0, 10),
     endDate: new Date().toISOString().slice(0, 10),
     reason: "",
@@ -294,7 +294,7 @@ export function LeaveRequestsView({
               }
               className={field}
             >
-              {(Object.keys(LEAVE_TYPES) as LeaveType[]).map((k) => (
+              {(["regular", "casual", "sick", "unpaid"] as LeaveType[]).map((k) => (
                 <option key={k} value={k}>
                   {LEAVE_TYPES[k].label}
                 </option>
@@ -368,14 +368,14 @@ export function LeaveRequestsView({
           icon={<Clock size={22} />}
           tone="bg-hr-primary/10 text-hr-primary"
           value={pending.length}
-          note={`${pending.filter((r) => r.leaveType === "emergency").length} طارئة تحتاج قرارًا اليوم`}
+          note={`${pending.filter((r) => r.leaveType === "casual" || r.leaveType === "emergency").length} عارضة تحتاج قرارًا اليوم`}
         />
         <Kpi
           title="معتمدة هذا الشهر"
           icon={<CheckCircle2 size={22} />}
           tone="bg-hr-tertiary/10 text-hr-tertiary"
           value={approvedMonth.length}
-          note={`${byType("annual")} سنوية • ${byType("sick")} مرضية • ${byType("emergency")} طارئة • ${byType("unpaid")} بدون راتب`}
+          note={`${byType("regular") + byType("annual")} اعتيادية • ${byType("casual") + byType("emergency")} عارضة • ${byType("sick")} مرضية • ${byType("unpaid")} بدون راتب`}
         />
         <Kpi
           title="في إجازة اليوم"

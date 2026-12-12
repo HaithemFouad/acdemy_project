@@ -73,6 +73,9 @@ import {
 
 type Form = {
   fullName: string;
+  firstNameEn: string;
+  secondNameEn: string;
+  thirdNameEn: string;
   nationalId: string;
   branchId: string;
   countryCode: string;
@@ -101,6 +104,9 @@ type Form = {
 
 const INITIAL: Form = {
   fullName: "",
+  firstNameEn: "",
+  secondNameEn: "",
+  thirdNameEn: "",
   nationalId: "",
   branchId: "br_cairo",
   countryCode: "+20",
@@ -315,6 +321,12 @@ export function EmployeeForm() {
   const errors: Partial<Record<keyof Form, string>> = {};
   if (f.fullName.trim().split(/\s+/).length < 2)
     errors.fullName = "أدخل الاسم الكامل (اسمان على الأقل).";
+  if (!/^[A-Za-z][A-Za-z\s'-]*$/.test(f.firstNameEn.trim()))
+    errors.firstNameEn = "أدخل الاسم الأول بالإنجليزية (حروف إنجليزية).";
+  if (!/^[A-Za-z][A-Za-z\s'-]*$/.test(f.secondNameEn.trim()))
+    errors.secondNameEn = "أدخل الاسم الثاني بالإنجليزية (حروف إنجليزية).";
+  if (!/^[A-Za-z][A-Za-z\s'-]*$/.test(f.thirdNameEn.trim()))
+    errors.thirdNameEn = "أدخل الاسم الثالث بالإنجليزية (حروف إنجليزية).";
   if (!/^\d{14}$/.test(f.nationalId))
     errors.nationalId = "أدخل الرقم القومي مكونًا من 14 رقمًا صحيحًا.";
   if (!f.branchId) errors.branchId = "اختر الفرع.";
@@ -359,6 +371,9 @@ export function EmployeeForm() {
         method: "POST",
         body: JSON.stringify({
           fullName: f.fullName.trim(),
+          firstNameEn: f.firstNameEn.trim(),
+          secondNameEn: f.secondNameEn.trim(),
+          thirdNameEn: f.thirdNameEn.trim(),
           email: f.email.trim(),
           branchId: f.branchId,
           departmentId: f.departmentId,
@@ -444,6 +459,57 @@ export function EmployeeForm() {
               placeholder="مثال: سارة عبد الرحمن أحمد محمود"
             />
           </Field>
+
+          <div className="grid grid-cols-1 gap-4 md:col-span-2 md:grid-cols-3">
+            <Field
+              label="الاسم الأول بالإنجليزية (First Name)"
+              htmlFor="firstNameEn"
+              required
+              icon={User}
+              error={err("firstNameEn")}
+            >
+              <input
+                id="firstNameEn"
+                dir="ltr"
+                className={input}
+                value={f.firstNameEn}
+                onChange={(e) => set("firstNameEn", e.target.value)}
+                placeholder="Haithem"
+              />
+            </Field>
+            <Field
+              label="الاسم الثاني بالإنجليزية (Second Name)"
+              htmlFor="secondNameEn"
+              required
+              icon={User}
+              error={err("secondNameEn")}
+            >
+              <input
+                id="secondNameEn"
+                dir="ltr"
+                className={input}
+                value={f.secondNameEn}
+                onChange={(e) => set("secondNameEn", e.target.value)}
+                placeholder="Fouad"
+              />
+            </Field>
+            <Field
+              label="الاسم الثالث بالإنجليزية (Third Name)"
+              htmlFor="thirdNameEn"
+              required
+              icon={User}
+              error={err("thirdNameEn")}
+            >
+              <input
+                id="thirdNameEn"
+                dir="ltr"
+                className={input}
+                value={f.thirdNameEn}
+                onChange={(e) => set("thirdNameEn", e.target.value)}
+                placeholder="Abdallah"
+              />
+            </Field>
+          </div>
 
           {/* خانة الرقم القومي (14 رقماً) */}
           <Field

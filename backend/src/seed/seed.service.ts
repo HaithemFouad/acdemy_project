@@ -19,12 +19,39 @@ export class SeedService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     await this.seedBranches();
+    await this.migrateDepartmentEnglishNames();
     if (process.env.NODE_ENV === "production") {
       this.logger.log("Production mode: skipping default dev user/dept seed.");
       return;
     }
     await this.seedDepartments();
     await this.seedUsers();
+  }
+
+  private async migrateDepartmentEnglishNames(): Promise<void> {
+    const defaults: Array<{ departmentId: string; nameEn: string }> = [
+      { departmentId: "hr", nameEn: "Human Resources" },
+      { departmentId: "tech", nameEn: "Technical & Academic" },
+      { departmentId: "finance", nameEn: "Accounting & Finance" },
+      { departmentId: "cs", nameEn: "Customer Service" },
+      { departmentId: "admin", nameEn: "Administration & Operations" },
+    ];
+    for (const d of defaults) {
+      await this.departmentModel.updateOne(
+        {
+          departmentId: d.departmentId,
+          $or: [{ nameEn: { $exists: false } }, { nameEn: "" }],
+        },
+        { $set: { nameEn: d.nameEn } },
+      );
+    }
+    await this.departmentModel.updateMany(
+      {
+        nameAr: /تسويق/i,
+        $or: [{ nameEn: { $exists: false } }, { nameEn: "" }],
+      },
+      { $set: { nameEn: "Marketing" } },
+    );
   }
 
   private async seedBranches(): Promise<void> {

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { Department } from "@/domain/people";
 
 export interface ManagedDepartment extends Department {
+  nameEn?: string;
   branchId: string;
   managerId: string | null;
   managerName: string;

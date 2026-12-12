@@ -1,23 +1,37 @@
 ﻿// app/admin/people/leaves/data.ts
 // Types mirror the ERD: leave_type, request_status, leave_request, leave_balance.
 
-export type LeaveType = "annual" | "sick" | "emergency" | "unpaid";
+export type LeaveType =
+  | "regular"
+  | "casual"
+  | "sick"
+  | "unpaid"
+  | "annual"
+  | "emergency";
 export type RequestStatus = "pending" | "approved" | "rejected" | "cancelled";
 
 export const LEAVE_TYPES: Record<LeaveType, { label: string; badge: string }> =
   {
-    annual: { label: "سنوية", badge: "bg-hr-primary/10 text-hr-primary" },
+    regular: { label: "اعتيادية", badge: "bg-hr-primary/10 text-hr-primary" },
+    casual: {
+      label: "عارضة",
+      badge: "bg-hr-error-container/60 text-hr-error",
+    },
     sick: {
       label: "مرضية",
       badge: "bg-hr-secondary-fixed/60 text-hr-secondary",
     },
-    emergency: {
-      label: "طارئة",
-      badge: "bg-hr-error-container/60 text-hr-error",
-    },
     unpaid: {
       label: "بدون راتب",
       badge: "bg-hr-surface-container-high text-hr-on-surface-variant",
+    },
+    annual: {
+      label: "سنوية (تاريخي)",
+      badge: "bg-hr-primary/10 text-hr-primary",
+    },
+    emergency: {
+      label: "طارئة (تاريخي)",
+      badge: "bg-hr-error-container/60 text-hr-error",
     },
   };
 

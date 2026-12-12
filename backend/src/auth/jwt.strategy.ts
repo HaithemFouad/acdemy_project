@@ -1,10 +1,11 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { Injectable, Optional, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { InjectModel } from "@nestjs/mongoose";
 import { PassportStrategy } from "@nestjs/passport";
 import type { Request } from "express";
 import { Model } from "mongoose";
 import { ExtractJwt, Strategy } from "passport-jwt";
+import { BranchAssignmentsService } from "../branch-assignments/branch-assignments.service";
 import { Department, DepartmentDocument } from "../schemas/department.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import type { TokenAudience } from "./audience.guard";
@@ -15,6 +16,7 @@ export interface JwtPayload {
   email: string;
   roleId: string;
   aud?: TokenAudience;
+  afterHoursSession?: boolean;
 }
 
 function extractJwtFromHeaderOrCookie(req: Request): string | null {
@@ -31,6 +33,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     @InjectModel(Department.name)
     private readonly deptModel: Model<DepartmentDocument>,
+    @Optional()
+    private readonly branchAssignmentsService?: BranchAssignmentsService,
   ) {
     super({
       jwtFromRequest: extractJwtFromHeaderOrCookie,
@@ -66,18 +70,27 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         )
       : (user.permissions ?? []);
 
+    const effectiveBranch = this.branchAssignmentsService
+      ? await this.branchAssignmentsService.getEffectiveBranchId(
+          String(user._id),
+        )
+      : null;
+
     return {
       userId: String(user._id),
       email: user.email,
       fullName: user.fullName,
       code: user.code,
       roleId: user.roleId,
-      branchId: user.branchId,
+      branchId: effectiveBranch?.branchId ?? user.branchId,
+      primaryBranchId: user.branchId,
+      isTemporaryBranch: Boolean(effectiveBranch?.branchId),
       departmentId: user.departmentId,
       workMode: user.workMode,
       dashboardRoute: user.dashboardRoute,
       permissions: mergedPermissions,
       attendanceRequired: user.attendanceRequired !== false,
+      afterHoursSession: Boolean(payload.afterHoursSession),
       aud: payload.aud ?? "web_admin",
     };
   }

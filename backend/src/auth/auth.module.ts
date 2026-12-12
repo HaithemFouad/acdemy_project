@@ -2,6 +2,9 @@ import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { MongooseModule } from "@nestjs/mongoose";
 import { PassportModule } from "@nestjs/passport";
+import { AfterHoursModule } from "../after-hours/after-hours.module";
+import { BranchAssignmentsModule } from "../branch-assignments/branch-assignments.module";
+import { LatePermissionsModule } from "../late-permissions/late-permissions.module";
 import {
   AttendanceLog,
   AttendanceLogSchema,
@@ -17,6 +20,9 @@ import { JwtStrategy } from "./jwt.strategy";
   imports: [
     PassportModule,
     JwtModule.register({}),
+    AfterHoursModule,
+    BranchAssignmentsModule,
+    LatePermissionsModule,
     MongooseModule.forFeature([
       { name: User.name, schema: UserSchema },
       { name: Branch.name, schema: BranchSchema },

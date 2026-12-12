@@ -4,10 +4,13 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model } from "mongoose";
 import type { TokenAudience } from "../auth/audience.guard";
+import { BranchAssignmentsService } from "../branch-assignments/branch-assignments.service";
+import { LatePermissionsService } from "../late-permissions/late-permissions.service";
 import {
   AttendanceLog,
   AttendanceLogDocument,
@@ -40,11 +43,20 @@ export class AttendanceService {
     private readonly branchModel: Model<BranchDocument>,
     @InjectModel(Department.name)
     private readonly deptModel: Model<DepartmentDocument>,
+    @Optional()
+    private readonly branchAssignmentsService?: BranchAssignmentsService,
+    @Optional()
+    private readonly latePermissionsService?: LatePermissionsService,
   ) {}
 
   async getTodayStatus(user: AuthenticatedUser) {
+    const effective = this.branchAssignmentsService
+      ? await this.branchAssignmentsService.getEffectiveBranchId(user.userId)
+      : null;
+    const effectiveBranchId = effective?.branchId ?? user.branchId;
+
     const branch = await this.branchModel
-      .findOne({ branchId: user.branchId })
+      .findOne({ branchId: effectiveBranchId })
       .lean();
     const dept = await this.deptModel
       .findOne({ departmentId: user.departmentId })
@@ -121,8 +133,13 @@ export class AttendanceService {
       );
     }
 
+    const effective = this.branchAssignmentsService
+      ? await this.branchAssignmentsService.getEffectiveBranchId(user.userId)
+      : null;
+    const effectiveBranchId = effective?.branchId ?? user.branchId;
+
     const branch = await this.branchModel
-      .findOne({ branchId: user.branchId })
+      .findOne({ branchId: effectiveBranchId })
       .lean();
     if (!branch) {
       throw new NotFoundException("الفرع غير موجود.");
@@ -135,7 +152,20 @@ export class AttendanceService {
     const { dateKey, minutesNow } = this.getBranchTimeInfo(tz);
     const now = new Date();
 
-    const windowCheck = this.checkTimeWindow(expectedAction, minutesNow, dept);
+    const approvedLateMinutes =
+      expectedAction === "CHECK_IN" && this.latePermissionsService
+        ? await this.latePermissionsService.getApprovedMinutesForDate(
+            user.userId,
+            dateKey,
+          )
+        : 0;
+
+    const windowCheck = this.checkTimeWindow(
+      expectedAction,
+      minutesNow,
+      dept,
+      approvedLateMinutes,
+    );
     if (!windowCheck.open) {
       throw new ForbiddenException(windowCheck.reasonAr);
     }
@@ -183,20 +213,32 @@ export class AttendanceService {
 
     if (expectedAction === "CHECK_IN") {
       const shiftStart = this.parseHHmm(dept?.shiftStartHHmm ?? "11:00");
-      const grace = dept?.graceMinutes ?? 10;
-      const lateMinutes = Math.max(0, minutesNow - (shiftStart + grace));
+      const rawLateMinutes = Math.max(0, minutesNow - shiftStart);
+      const approvedLateMinutes = this.latePermissionsService
+        ? await this.latePermissionsService.getApprovedMinutesForDate(
+            user.userId,
+            dateKey,
+          )
+        : 0;
+      const lateMinutes = Math.max(0, rawLateMinutes - approvedLateMinutes);
 
       const record = await this.logModel.create({
         employeeId: user.userId,
         employeeCode: user.code,
         employeeName: user.fullName,
-        branchId: user.branchId,
+        branchId: effectiveBranchId,
         departmentId: user.departmentId,
         dateKey,
         checkInAt: now,
         lateMinutes,
+        rawLateMinutes,
+        excusedLateMinutes: approvedLateMinutes,
         checkInDistanceMeters: distanceMeters,
-        outcome: pendingReview ? "pending_hr_review" : "accepted_on_time",
+        outcome: pendingReview
+          ? "pending_hr_review"
+          : lateMinutes > 0
+            ? "accepted_late"
+            : "accepted_on_time",
       });
 
       return {
@@ -235,10 +277,12 @@ export class AttendanceService {
     actionType: "CHECK_IN" | "CHECK_OUT",
     minutesNow: number,
     dept: Department | null,
+    approvedLateMinutes = 0,
   ): { open: boolean; reasonAr: string } {
     const shiftStart = this.parseHHmm(dept?.shiftStartHHmm ?? "11:00");
     const earlyStart = shiftStart - (dept?.earlyCheckInMinutes ?? 30);
-    const cutoff = shiftStart + (dept?.qrCheckInCutoffMinutes ?? 15);
+    const cutoff =
+      shiftStart + (dept?.qrCheckInCutoffMinutes ?? 15) + approvedLateMinutes;
     const shiftEnd = this.parseHHmm(dept?.shiftEndHHmm ?? "20:00");
 
     if (actionType === "CHECK_IN") {

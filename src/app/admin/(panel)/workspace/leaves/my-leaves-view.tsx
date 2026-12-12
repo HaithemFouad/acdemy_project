@@ -5,12 +5,19 @@ import { Calendar, CheckCircle2, Plane, Send } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { hrApiFetch } from "@/services/hr-api";
 
-type LeaveType = "annual" | "sick" | "emergency" | "unpaid";
+type LeaveType =
+  | "regular"
+  | "casual"
+  | "sick"
+  | "unpaid"
+  | "annual"
+  | "emergency";
 
 interface MyLeaveBalance {
   leaveType: LeaveType;
   entitled: number;
   used: number;
+  carriedOver?: number;
   remaining: number;
 }
 
@@ -26,11 +33,15 @@ interface MyLeaveRequestItem {
 }
 
 const LEAVE_LABELS: Record<LeaveType, string> = {
-  annual: "سنوية",
+  regular: "اعتيادية",
+  casual: "عارضة",
   sick: "مرضية",
-  emergency: "طارئة",
   unpaid: "بدون راتب",
+  annual: "سنوية (تاريخي)",
+  emergency: "طارئة (تاريخي)",
 };
+
+const REQUESTABLE_TYPES: LeaveType[] = ["regular", "casual", "sick", "unpaid"];
 
 const STATUS_META: Record<
   MyLeaveRequestItem["status"],
@@ -53,7 +64,7 @@ export function MyLeavesView() {
   const [balances, setBalances] = useState<MyLeaveBalance[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [leaveType, setLeaveType] = useState<LeaveType>("annual");
+  const [leaveType, setLeaveType] = useState<LeaveType>("regular");
   const [startDate, setStartDate] = useState<string>(() => getCairoToday());
   const [endDate, setEndDate] = useState<string>(() => getCairoToday());
   const [reason, setReason] = useState("");
@@ -185,7 +196,7 @@ export function MyLeavesView() {
               onChange={(e) => setLeaveType(e.target.value as LeaveType)}
               className="h-10 w-full rounded-xl border border-border-default bg-surface-elevated px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
             >
-              {(Object.keys(LEAVE_LABELS) as LeaveType[]).map((k) => (
+              {REQUESTABLE_TYPES.map((k) => (
                 <option key={k} value={k}>
                   {LEAVE_LABELS[k]}
                 </option>

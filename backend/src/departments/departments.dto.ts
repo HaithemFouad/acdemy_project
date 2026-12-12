@@ -12,6 +12,10 @@ export class UpsertDepartmentDto {
   @IsNotEmpty({ message: "اسم القسم مطلوب." })
   nameAr: string;
 
+  @IsOptional()
+  @IsString()
+  nameEn?: string;
+
   @IsString()
   @IsNotEmpty()
   branchId: string;

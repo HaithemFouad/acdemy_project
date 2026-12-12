@@ -2,7 +2,13 @@ import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { HydratedDocument } from "mongoose";
 
 export type LeaveRequestDocument = HydratedDocument<LeaveRequest>;
-export type LeaveType = "annual" | "sick" | "emergency" | "unpaid";
+export type LeaveType =
+  | "regular"
+  | "casual"
+  | "sick"
+  | "unpaid"
+  | "annual"
+  | "emergency";
 export type LeaveRequestStatus =
   | "pending"
   | "approved"
@@ -31,7 +37,7 @@ export class LeaveRequest {
 
   @Prop({
     required: true,
-    enum: ["annual", "sick", "emergency", "unpaid"],
+    enum: ["regular", "casual", "sick", "unpaid", "annual", "emergency"],
   })
   leaveType: LeaveType;
 

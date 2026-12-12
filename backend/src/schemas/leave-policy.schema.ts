@@ -14,13 +14,19 @@ export type SalaryEffect =
 export class LeavePolicy {
   @Prop({
     required: true,
-    enum: ["annual", "sick", "emergency", "unpaid"],
+    enum: ["regular", "casual", "sick", "unpaid", "annual", "emergency"],
     index: true,
   })
   leaveType: LeaveType;
 
   @Prop({ type: Object, required: true })
   salaryEffect: SalaryEffect;
+
+  @Prop({ default: false })
+  carryOverEnabled: boolean;
+
+  @Prop({ default: 0, min: 0 })
+  maxCarryOverDays: number;
 
   @Prop({ required: true })
   effectiveFrom: string; // yyyy-mm-dd

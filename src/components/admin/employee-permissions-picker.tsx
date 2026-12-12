@@ -19,6 +19,8 @@ const HR_DEFAULT_PERMISSIONS = [
   "people.tasks_reports.view",
   "people.teacher_affairs.view",
   "people.advances.view",
+  "people.after_hours.view",
+  "people.late_permissions.view",
 ];
 
 const ACADEMICS_DEFAULT_PERMISSIONS = [
@@ -56,6 +58,8 @@ const WORKSPACE_DEFAULT_PERMISSIONS = [
   "workspace.tasks.view",
   "workspace.advances.view",
   "workspace.leaves.view",
+  "workspace.late_permissions.view",
+  "workspace.branch_assignments.view",
 ];
 
 function resolveDepartmentKey(department?: string): string | undefined {

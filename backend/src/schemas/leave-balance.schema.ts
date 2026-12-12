@@ -17,7 +17,7 @@ export class LeaveBalance {
 
   @Prop({
     required: true,
-    enum: ["annual", "sick", "emergency", "unpaid"],
+    enum: ["regular", "casual", "sick", "unpaid", "annual", "emergency"],
   })
   leaveType: LeaveType;
 
@@ -29,6 +29,9 @@ export class LeaveBalance {
 
   @Prop({ required: true, default: 0, min: 0 })
   used: number;
+
+  @Prop({ required: true, default: 0, min: 0 })
+  carriedOver: number;
 }
 
 export const LeaveBalanceSchema = SchemaFactory.createForClass(LeaveBalance);

@@ -2,6 +2,7 @@ import { Type } from "class-transformer";
 import {
   ArrayNotEmpty,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -15,7 +16,14 @@ import {
   ValidateNested,
 } from "class-validator";
 
-const LEAVE_TYPES = ["annual", "sick", "emergency", "unpaid"] as const;
+const LEAVE_TYPES = [
+  "regular",
+  "casual",
+  "sick",
+  "unpaid",
+  "annual",
+  "emergency",
+] as const;
 
 export class CreateLeaveRequestDto {
   @IsString()
@@ -23,7 +31,7 @@ export class CreateLeaveRequestDto {
   employeeId: string;
 
   @IsIn(LEAVE_TYPES, { message: "نوع الإجازة غير صالح." })
-  leaveType: "annual" | "sick" | "emergency" | "unpaid";
+  leaveType: "regular" | "casual" | "sick" | "unpaid" | "annual" | "emergency";
 
   @IsString()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, {
@@ -75,7 +83,7 @@ export class SalaryEffectDto {
 
 export class CreateLeavePolicyDto {
   @IsIn(LEAVE_TYPES, { message: "نوع الإجازة غير صالح." })
-  leaveType: "annual" | "sick" | "emergency" | "unpaid";
+  leaveType: "regular" | "casual" | "sick" | "unpaid" | "annual" | "emergency";
 
   @IsObject()
   @ValidateNested()
@@ -87,6 +95,15 @@ export class CreateLeavePolicyDto {
     message: "تاريخ السريان يجب أن يكون بصيغة yyyy-mm-dd.",
   })
   effectiveFrom: string;
+
+  @IsOptional()
+  @IsBoolean()
+  carryOverEnabled?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  maxCarryOverDays?: number;
 }
 
 export class UpdateLeaveBalanceDto {

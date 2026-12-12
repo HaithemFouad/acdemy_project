@@ -41,6 +41,7 @@ export default function DepartmentsPage() {
 
   // Department form state
   const [nameAr, setNameAr] = useState("");
+  const [nameEn, setNameEn] = useState("");
   const [branchId, setBranchId] = useState<string>("br_cairo");
   const [managerName, setManagerName] = useState("");
   const [shiftStartHHmm, setShiftStartHHmm] = useState("11:00");
@@ -80,6 +81,7 @@ export default function DepartmentsPage() {
   const resetForm = () => {
     setEditingId(null);
     setNameAr("");
+    setNameEn("");
     setBranchId("br_cairo");
     setManagerName("");
     setShiftStartHHmm("11:00");
@@ -94,6 +96,7 @@ export default function DepartmentsPage() {
   const handleEdit = (dept: ManagedDepartment) => {
     setEditingId(dept.id);
     setNameAr(dept.nameAr);
+    setNameEn(dept.nameEn ?? "");
     setBranchId(dept.branchId);
     setManagerName(dept.managerName ?? "");
     setShiftStartHHmm(dept.shiftStartHHmm);
@@ -121,6 +124,7 @@ export default function DepartmentsPage() {
 
     const payload = {
       nameAr: trimmed,
+      nameEn: nameEn.trim() || undefined,
       branchId,
       managerName: managerName.trim(),
       shiftStartHHmm,
@@ -274,17 +278,32 @@ export default function DepartmentsPage() {
             ) : null}
           </div>
 
-          <label className="block space-y-1.5 text-xs font-semibold text-hr-on-surface-variant">
-            <span>اسم القسم *</span>
-            <input
-              type="text"
-              value={nameAr}
-              onChange={(e) => setNameAr(e.target.value)}
-              placeholder="مثال: التسويق الرقمي"
-              className="h-10 w-full rounded-xl border border-border-default bg-hr-surface-container-low px-3 text-sm text-hr-on-surface outline-none focus:border-hr-primary"
-              required
-            />
-          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1.5 text-xs font-semibold text-hr-on-surface-variant">
+              <span>اسم القسم *</span>
+              <input
+                type="text"
+                value={nameAr}
+                onChange={(e) => setNameAr(e.target.value)}
+                placeholder="مثال: التسويق الرقمي"
+                className="h-10 w-full rounded-xl border border-border-default bg-hr-surface-container-low px-3 text-sm text-hr-on-surface outline-none focus:border-hr-primary"
+                required
+              />
+            </label>
+
+            <label className="block space-y-1.5 text-xs font-semibold text-hr-on-surface-variant">
+              <span>الاسم بالإنجليزية (لتوليد الرقم الوظيفي) *</span>
+              <input
+                type="text"
+                dir="ltr"
+                value={nameEn}
+                onChange={(e) => setNameEn(e.target.value)}
+                placeholder="e.g. Accounting"
+                className="h-10 w-full rounded-xl border border-border-default bg-hr-surface-container-low px-3 text-sm text-hr-on-surface outline-none focus:border-hr-primary"
+                required
+              />
+            </label>
+          </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1.5 text-xs font-semibold text-hr-on-surface-variant">

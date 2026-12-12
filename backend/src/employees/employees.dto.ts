@@ -8,6 +8,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   Min,
 } from "class-validator";
 
@@ -17,6 +18,7 @@ const VALID_ROLES = [
   "accountant",
   "cs",
   "assist",
+  "department_head",
   "team_lead",
   "admin",
   "ceo",
@@ -26,6 +28,27 @@ export class CreateEmployeeDto {
   @IsString()
   @IsNotEmpty({ message: "الاسم الكامل مطلوب." })
   fullName: string;
+
+  @IsString()
+  @IsNotEmpty({ message: "الاسم الأول بالإنجليزية مطلوب." })
+  @Matches(/^[A-Za-z][A-Za-z\s'-]*$/, {
+    message: "الاسم الأول بالإنجليزية يجب أن يحتوي على حروف إنجليزية.",
+  })
+  firstNameEn: string;
+
+  @IsString()
+  @IsNotEmpty({ message: "الاسم الثاني بالإنجليزية مطلوب." })
+  @Matches(/^[A-Za-z][A-Za-z\s'-]*$/, {
+    message: "الاسم الثاني بالإنجليزية يجب أن يحتوي على حروف إنجليزية.",
+  })
+  secondNameEn: string;
+
+  @IsString()
+  @IsNotEmpty({ message: "الاسم الثالث بالإنجليزية مطلوب." })
+  @Matches(/^[A-Za-z][A-Za-z\s'-]*$/, {
+    message: "الاسم الثالث بالإنجليزية يجب أن يحتوي على حروف إنجليزية.",
+  })
+  thirdNameEn: string;
 
   @IsEmail({}, { message: "البريد الإلكتروني غير صحيح." })
   email: string;

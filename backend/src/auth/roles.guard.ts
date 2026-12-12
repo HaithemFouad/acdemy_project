@@ -8,7 +8,10 @@ import {
 import { Reflector } from "@nestjs/core";
 
 export const ROLES_KEY = "roles";
+export const PERMISSIONS_KEY = "required_permissions";
 export const Roles = (...roles: string[]) => SetMetadata(ROLES_KEY, roles);
+export const RequirePermissions = (...permissions: string[]) =>
+  SetMetadata(PERMISSIONS_KEY, permissions);
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -19,7 +22,14 @@ export class RolesGuard implements CanActivate {
       ROLES_KEY,
       [context.getHandler(), context.getClass()],
     );
-    if (!requiredRoles || requiredRoles.length === 0) {
+    const requiredPermissions = this.reflector.getAllAndOverride<string[]>(
+      PERMISSIONS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (
+      (!requiredRoles || requiredRoles.length === 0) &&
+      (!requiredPermissions || requiredPermissions.length === 0)
+    ) {
       return true;
     }
 
@@ -33,14 +43,14 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    if (roleId && requiredRoles.includes(roleId)) {
+    if (roleId && requiredRoles && requiredRoles.includes(roleId)) {
       return true;
     }
 
-    // Allow employees with explicit section permissions (e.g. people.*) to access their assigned module APIs
     if (
-      requiredRoles.includes("hr") &&
-      permissions.some((p) => p.startsWith("people."))
+      requiredPermissions &&
+      requiredPermissions.length > 0 &&
+      requiredPermissions.some((p) => permissions.includes(p))
     ) {
       return true;
     }

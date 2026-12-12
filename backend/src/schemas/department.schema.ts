@@ -11,6 +11,9 @@ export class Department {
   @Prop({ required: true })
   nameAr: string;
 
+  @Prop({ type: String, default: "", trim: true })
+  nameEn: string;
+
   @Prop({ required: true, default: "br_cairo" })
   branchId: string;
 
