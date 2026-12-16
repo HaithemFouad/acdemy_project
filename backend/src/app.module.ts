@@ -13,6 +13,7 @@ import { BranchAssignmentsModule } from "./branch-assignments/branch-assignments
 import { BranchesModule } from "./branches/branches.module";
 import { DepartmentsModule } from "./departments/departments.module";
 import { EmployeesModule } from "./employees/employees.module";
+import { FinanceModule } from "./finance/finance.module";
 import { HrModule } from "./hr/hr.module";
 import { LatePermissionsModule } from "./late-permissions/late-permissions.module";
 import { LeavesModule } from "./leaves/leaves.module";
@@ -55,6 +56,7 @@ import { TransfersModule } from "./transfers/transfers.module";
     BranchesModule,
     DepartmentsModule,
     EmployeesModule,
+    FinanceModule,
     LatePermissionsModule,
     LeavesModule,
     PayrollModule,

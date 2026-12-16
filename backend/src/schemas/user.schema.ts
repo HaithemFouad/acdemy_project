@@ -38,6 +38,21 @@ export class User {
   @Prop({ type: Number, default: 0 })
   baseSalary: number;
 
+  @Prop({ type: String, default: "", trim: true })
+  bankAccountHolderName?: string;
+
+  @Prop({ type: String, default: "", trim: true })
+  bankName?: string;
+
+  @Prop({ type: String, default: "", trim: true })
+  bankAccountNumber?: string;
+
+  @Prop({ type: String, default: "", uppercase: true, trim: true })
+  bankIban?: string;
+
+  @Prop({ type: String, default: "", uppercase: true, trim: true })
+  bankSwiftCode?: string;
+
   @Prop({ required: true, unique: true })
   code: string;
 

@@ -34,10 +34,12 @@ export class AfterHoursService {
       .findOne({
         employeeId,
         status: "active",
-        validFrom: { $lte: now },
-        validTo: { $gte: now },
+        $or: [
+          { validTo: null },
+          { validFrom: { $lte: now }, validTo: { $gte: now } },
+        ],
       })
-      .sort({ validTo: -1 })
+      .sort({ createdAt: -1 })
       .lean();
   }
 
@@ -84,8 +86,9 @@ export class AfterHoursService {
         status: p.status,
         isCurrentlyValid:
           p.status === "active" &&
-          new Date(p.validFrom) <= now &&
-          new Date(p.validTo) >= now,
+          (p.validTo == null ||
+            ((p.validFrom == null || new Date(p.validFrom) <= now) &&
+              new Date(p.validTo) >= now)),
         grantedByName: p.grantedByName,
         modifiedByName: p.modifiedByName,
         revokedByName: p.revokedByName,
@@ -114,12 +117,15 @@ export class AfterHoursService {
     if (!Types.ObjectId.isValid(dto.employeeId)) {
       throw new NotFoundException("الموظف غير موجود.");
     }
-    const validFrom = new Date(dto.validFrom);
-    const validTo = new Date(dto.validTo);
-    if (Number.isNaN(validFrom.getTime()) || Number.isNaN(validTo.getTime())) {
+    const validFrom = dto.validFrom ? new Date(dto.validFrom) : new Date();
+    const validTo = dto.validTo ? new Date(dto.validTo) : null;
+    if (
+      Number.isNaN(validFrom.getTime()) ||
+      (validTo !== null && Number.isNaN(validTo.getTime()))
+    ) {
       throw new BadRequestException("صيغة التاريخ غير صالحة.");
     }
-    if (validTo <= validFrom) {
+    if (validTo !== null && validTo <= validFrom) {
       throw new BadRequestException(
         "وقت انتهاء الصلاحية يجب أن يكون بعد وقت البداية.",
       );
@@ -128,6 +134,21 @@ export class AfterHoursService {
     const user = await this.userModel.findById(dto.employeeId).lean();
     if (!user || !user.isActive) {
       throw new NotFoundException("الموظف غير موجود أو غير نشط.");
+    }
+
+    if (validTo === null) {
+      const existingOpen = await this.permModel
+        .findOne({
+          employeeId: String(user._id),
+          status: "active",
+          validTo: null,
+        })
+        .lean();
+      if (existingOpen) {
+        throw new BadRequestException(
+          "الموظف لديه بالفعل صلاحية دخول بعد الدوام نشطة ومستمرة.",
+        );
+      }
     }
 
     const created = await this.permModel.create({
@@ -180,9 +201,11 @@ export class AfterHoursService {
       reason: doc.reason,
     };
 
-    const nextFrom = dto.validFrom ? new Date(dto.validFrom) : doc.validFrom;
+    const nextFrom = dto.validFrom
+      ? new Date(dto.validFrom)
+      : (doc.validFrom ?? new Date());
     const nextTo = dto.validTo ? new Date(dto.validTo) : doc.validTo;
-    if (nextTo <= nextFrom) {
+    if (nextTo && nextTo <= nextFrom) {
       throw new BadRequestException(
         "وقت انتهاء الصلاحية يجب أن يكون بعد وقت البداية.",
       );

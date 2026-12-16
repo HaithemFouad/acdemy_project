@@ -18,8 +18,8 @@ interface AfterHoursItem {
   employeeId: string;
   employeeCode: string;
   employeeName: string;
-  validFrom: string;
-  validTo: string;
+  validFrom: string | null;
+  validTo: string | null;
   reason: string;
   status: "active" | "revoked";
   isCurrentlyValid: boolean;
@@ -47,8 +47,6 @@ export default function AfterHoursPermissionsPage() {
   const [loading, setLoading] = useState(true);
 
   const [employeeId, setEmployeeId] = useState("");
-  const [validFrom, setValidFrom] = useState("");
-  const [validTo, setValidTo] = useState("");
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -82,8 +80,8 @@ export default function AfterHoursPermissionsPage() {
     e.preventDefault();
     setError(null);
     setFeedback(null);
-    if (!employeeId || !validFrom || !validTo) {
-      setError("يرجى اختيار الموظف وتحديد فترة الصلاحية.");
+    if (!employeeId) {
+      setError("يرجى اختيار الموظف أولاً.");
       return;
     }
     setSubmitting(true);
@@ -92,13 +90,11 @@ export default function AfterHoursPermissionsPage() {
         method: "POST",
         body: JSON.stringify({
           employeeId,
-          validFrom: new Date(validFrom).toISOString(),
-          validTo: new Date(validTo).toISOString(),
           reason: reason.trim(),
         }),
       });
       setReason("");
-      setFeedback("تم منح صلاحية الدخول بعد ساعات العمل الرسمية بنجاح.");
+      setFeedback("تم منح صلاحية الدخول بعد ساعات العمل بشكل مستمر حتى الإلغاء.");
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر منح الصلاحية.");
@@ -155,7 +151,7 @@ export default function AfterHoursPermissionsPage() {
           <span>منح إذن دخول بعد الدوام</span>
         </h2>
 
-        <div className="grid gap-4 md:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2">
           <label className="space-y-1.5 text-xs font-semibold text-text-secondary">
             <span>الموظف</span>
             <select
@@ -169,28 +165,6 @@ export default function AfterHoursPermissionsPage() {
                 </option>
               ))}
             </select>
-          </label>
-
-          <label className="space-y-1.5 text-xs font-semibold text-text-secondary">
-            <span>بداية الصلاحية</span>
-            <input
-              type="datetime-local"
-              value={validFrom}
-              onChange={(e) => setValidFrom(e.target.value)}
-              className="field-glass h-11 w-full px-3 text-sm text-text-primary"
-              required
-            />
-          </label>
-
-          <label className="space-y-1.5 text-xs font-semibold text-text-secondary">
-            <span>نهاية الصلاحية</span>
-            <input
-              type="datetime-local"
-              value={validTo}
-              onChange={(e) => setValidTo(e.target.value)}
-              className="field-glass h-11 w-full px-3 text-sm text-text-primary"
-              required
-            />
           </label>
 
           <label className="space-y-1.5 text-xs font-semibold text-text-secondary">
@@ -235,8 +209,8 @@ export default function AfterHoursPermissionsPage() {
             <thead className="bg-[rgba(255,255,255,0.03)] text-xs text-text-muted">
               <tr className="border-b border-[color:var(--glass-border)]">
                 <th className="px-4 py-3">الموظف</th>
-                <th className="px-4 py-3">من</th>
-                <th className="px-4 py-3">إلى</th>
+                <th className="px-4 py-3">تاريخ المنح</th>
+                <th className="px-4 py-3">المدة</th>
                 <th className="px-4 py-3">السبب</th>
                 <th className="px-4 py-3">بواسطة</th>
                 <th className="px-4 py-3">الحالة</th>
@@ -260,10 +234,14 @@ export default function AfterHoursPermissionsPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs tabular-nums" dir="ltr">
-                      {new Date(item.validFrom).toLocaleString("ar-EG")}
+                      {item.validFrom
+                        ? new Date(item.validFrom).toLocaleString("ar-EG")
+                        : "—"}
                     </td>
-                    <td className="px-4 py-3 text-xs tabular-nums" dir="ltr">
-                      {new Date(item.validTo).toLocaleString("ar-EG")}
+                    <td className="px-4 py-3 text-xs text-text-secondary">
+                      {item.validTo
+                        ? new Date(item.validTo).toLocaleString("ar-EG")
+                        : "مستمرة حتى الإلغاء"}
                     </td>
                     <td className="px-4 py-3 text-xs text-text-secondary">
                       {item.reason || "—"}

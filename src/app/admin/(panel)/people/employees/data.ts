@@ -52,6 +52,14 @@ export interface Employee {
   email: string;
   status: EmployeeStatus;
   permissions?: string[];
+  bankAccount?: {
+    accountHolderName: string;
+    bankName: string;
+    accountNumber: string;
+    iban: string;
+    swiftCode: string;
+    isComplete: boolean;
+  };
 }
 
 export const TODAY = "2026-11-10";

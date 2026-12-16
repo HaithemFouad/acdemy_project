@@ -26,6 +26,7 @@ import {
   GitBranch,
   Hourglass,
   Info,
+  Landmark,
   Mail,
   MinusCircle,
   Package,
@@ -109,6 +110,11 @@ export function EmployeeProfileView({
     workStart: initialProfile.employee.workStart,
     workEnd: initialProfile.employee.workEnd,
     permissions: initialProfile.employee.permissions ?? [],
+    bankAccountHolderName: initialProfile.employee.bankAccount?.accountHolderName ?? "",
+    bankName: initialProfile.employee.bankAccount?.bankName ?? "",
+    bankAccountNumber: initialProfile.employee.bankAccount?.accountNumber ?? "",
+    bankIban: initialProfile.employee.bankAccount?.iban ?? "",
+    bankSwiftCode: initialProfile.employee.bankAccount?.swiftCode ?? "",
   });
 
   const access = useAccess();
@@ -182,6 +188,11 @@ export function EmployeeProfileView({
             email: editDraft.email.trim(),
             workMode: editDraft.workMode,
             permissions: editDraft.permissions,
+            bankAccountHolderName: editDraft.bankAccountHolderName.trim(),
+            bankName: editDraft.bankName.trim(),
+            bankAccountNumber: editDraft.bankAccountNumber.trim(),
+            bankIban: editDraft.bankIban.replace(/\s+/g, "").toUpperCase(),
+            bankSwiftCode: editDraft.bankSwiftCode.replace(/\s+/g, "").toUpperCase(),
           }),
         },
       );
@@ -198,6 +209,20 @@ export function EmployeeProfileView({
           email: updated.email,
           workMode: updated.workMode,
           permissions: updated.permissions ?? editDraft.permissions,
+          bankAccount: updated.bankAccount ?? {
+            accountHolderName: editDraft.bankAccountHolderName.trim(),
+            bankName: editDraft.bankName.trim(),
+            accountNumber: editDraft.bankAccountNumber.trim(),
+            iban: editDraft.bankIban.replace(/\s+/g, "").toUpperCase(),
+            swiftCode: editDraft.bankSwiftCode.replace(/\s+/g, "").toUpperCase(),
+            isComplete: Boolean(
+              editDraft.bankAccountHolderName.trim() &&
+                editDraft.bankName.trim() &&
+                editDraft.bankAccountNumber.trim() &&
+                editDraft.bankIban.trim() &&
+                editDraft.bankSwiftCode.trim(),
+            ),
+          },
         },
         teamDisplay: updated.team?.trim() || "بدون فريق",
         orgPath: [
@@ -455,6 +480,7 @@ export function EmployeeProfileView({
               <>
                 <HrLedgerOperationsCard ledger={profile.ledger} />
                 <PayrollSnapshotCard profile={profile} />
+                <BankAccountCard profile={profile} onEdit={() => setActiveModal("edit")} canEdit={canEdit} />
               </>
             )}
           </div>
@@ -902,6 +928,78 @@ export function EmployeeProfileView({
                     className="h-10 w-full rounded-xl bg-hr-surface-container-low px-3 text-center text-body-md text-hr-on-surface focus:outline-none focus:ring-2 focus:ring-hr-primary/20"
                   />
                 </label>
+              </div>
+              <div className="sm:col-span-2 mt-2 rounded-xl border border-[color:var(--glass-border)] bg-hr-surface-container-low/50 p-3.5 space-y-3">
+                <div className="flex items-center gap-2 text-label-md font-bold text-hr-on-surface">
+                  <Landmark size={16} className="text-hr-primary" />
+                  <span>بيانات الحساب البنكي لتحويل الراتب</span>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="space-y-1 text-label-md text-hr-on-surface">
+                    <span>اسم صاحب الحساب</span>
+                    <input
+                      value={editDraft.bankAccountHolderName}
+                      onChange={(e) =>
+                        setEditDraft({ ...editDraft, bankAccountHolderName: e.target.value })
+                      }
+                      placeholder="أحمد محمد علي"
+                      className="h-10 w-full rounded-xl bg-hr-surface-container-low px-3 text-body-md text-hr-on-surface focus:outline-none focus:ring-2 focus:ring-hr-primary/20"
+                    />
+                  </label>
+                  <label className="space-y-1 text-label-md text-hr-on-surface">
+                    <span>اسم البنك</span>
+                    <input
+                      value={editDraft.bankName}
+                      onChange={(e) =>
+                        setEditDraft({ ...editDraft, bankName: e.target.value })
+                      }
+                      placeholder="البنك الأهلي المصري"
+                      className="h-10 w-full rounded-xl bg-hr-surface-container-low px-3 text-body-md text-hr-on-surface focus:outline-none focus:ring-2 focus:ring-hr-primary/20"
+                    />
+                  </label>
+                  <label className="space-y-1 text-label-md text-hr-on-surface">
+                    <span>رقم الحساب</span>
+                    <input
+                      dir="ltr"
+                      value={editDraft.bankAccountNumber}
+                      onChange={(e) =>
+                        setEditDraft({ ...editDraft, bankAccountNumber: e.target.value })
+                      }
+                      placeholder="****4821"
+                      className="h-10 w-full rounded-xl bg-hr-surface-container-low px-3 font-mono text-body-md text-hr-on-surface focus:outline-none focus:ring-2 focus:ring-hr-primary/20"
+                    />
+                  </label>
+                  <label className="space-y-1 text-label-md text-hr-on-surface">
+                    <span>SWIFT Code</span>
+                    <input
+                      dir="ltr"
+                      value={editDraft.bankSwiftCode}
+                      onChange={(e) =>
+                        setEditDraft({
+                          ...editDraft,
+                          bankSwiftCode: e.target.value.toUpperCase(),
+                        })
+                      }
+                      placeholder="NBEGEGCX"
+                      className="h-10 w-full rounded-xl bg-hr-surface-container-low px-3 font-mono uppercase text-body-md text-hr-on-surface focus:outline-none focus:ring-2 focus:ring-hr-primary/20"
+                    />
+                  </label>
+                  <label className="sm:col-span-2 space-y-1 text-label-md text-hr-on-surface">
+                    <span>IBAN</span>
+                    <input
+                      dir="ltr"
+                      value={editDraft.bankIban}
+                      onChange={(e) =>
+                        setEditDraft({
+                          ...editDraft,
+                          bankIban: e.target.value.toUpperCase(),
+                        })
+                      }
+                      placeholder="EG380003004810000000048219012"
+                      className="h-10 w-full rounded-xl bg-hr-surface-container-low px-3 font-mono uppercase text-body-md text-hr-on-surface focus:outline-none focus:ring-2 focus:ring-hr-primary/20"
+                    />
+                  </label>
+                </div>
               </div>
             </div>
 
@@ -1464,6 +1562,101 @@ function PayrollSnapshotCard({ profile }: { profile: EmployeeProfileData }) {
           <span>فتح صفحة المرتبات</span>
           <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-1" />
         </Link>
+      </div>
+    </article>
+  );
+}
+
+function maskAccountNumber(num: string): string {
+  const clean = num.trim();
+  if (!clean) return "—";
+  if (clean.startsWith("*")) return clean;
+  if (clean.length <= 4) return `****${clean}`;
+  return `****${clean.slice(-4)}`;
+}
+
+function BankAccountCard({
+  profile,
+  onEdit,
+  canEdit,
+}: {
+  profile: EmployeeProfileData;
+  onEdit: () => void;
+  canEdit: boolean;
+}) {
+  const bank = profile.employee.bankAccount;
+  const isComplete = Boolean(bank?.isComplete);
+
+  return (
+    <article className="md:col-span-2 flex flex-col justify-between space-y-4 rounded-2xl bg-hr-surface-container-lowest p-6 shadow-[0_4px_20px_-2px_rgba(109,58,240,0.05)]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-hr-surface-container-low text-hr-primary">
+            <Landmark size={20} />
+          </span>
+          <h2 className="text-headline-sm font-semibold text-hr-on-surface">
+            بيانات الحساب البنكي
+          </h2>
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-label-sm font-bold ${
+              isComplete
+                ? "bg-hr-tertiary-fixed text-hr-on-tertiary-fixed"
+                : "bg-hr-surface-container text-hr-on-surface-variant"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                isComplete ? "bg-hr-tertiary" : "bg-hr-outline"
+              }`}
+            />
+            <span>{isComplete ? "مكتمل وجاهز للتحويل" : "غير مكتمل"}</span>
+          </span>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex items-center gap-1 rounded-xl bg-hr-surface-container px-3 py-1 text-label-sm font-semibold text-hr-primary hover:bg-hr-primary-fixed transition-colors"
+            >
+              <Pencil size={13} />
+              <span>تعديل</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 rounded-xl bg-hr-surface-container-low p-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-label-sm text-hr-on-surface-variant">اسم صاحب الحساب</span>
+          <span className="text-body-md font-bold text-hr-on-surface">
+            {bank?.accountHolderName?.trim() || "—"}
+          </span>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-label-sm text-hr-on-surface-variant">اسم البنك</span>
+          <span className="text-body-md font-bold text-hr-on-surface">
+            {bank?.bankName?.trim() || "—"}
+          </span>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-label-sm text-hr-on-surface-variant">رقم الحساب</span>
+          <span dir="ltr" className="w-fit font-mono text-body-md font-bold text-hr-on-surface">
+            {maskAccountNumber(bank?.accountNumber ?? "")}
+          </span>
+        </div>
+        <div className="flex flex-col gap-0.5 sm:col-span-2">
+          <span className="text-label-sm text-hr-on-surface-variant">IBAN</span>
+          <span dir="ltr" className="w-fit break-all font-mono text-body-md font-bold text-hr-primary">
+            {bank?.iban?.trim() || "—"}
+          </span>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-label-sm text-hr-on-surface-variant">SWIFT Code</span>
+          <span dir="ltr" className="w-fit font-mono text-body-md font-bold text-hr-on-surface">
+            {bank?.swiftCode?.trim() || "—"}
+          </span>
+        </div>
       </div>
     </article>
   );

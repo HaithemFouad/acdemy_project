@@ -417,6 +417,14 @@ export function mapApiProfileToViewData(
     email: e.email,
     status: e.status,
     permissions: e.permissions ?? [],
+    bankAccount: e.bankAccount ?? {
+      accountHolderName: "",
+      bankName: "",
+      accountNumber: "",
+      iban: "",
+      swiftCode: "",
+      isComplete: false,
+    },
   };
 
   const deptDisplay = deptName.startsWith("قسم")

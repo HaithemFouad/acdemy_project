@@ -5,11 +5,13 @@ export class CreateAfterHoursDto {
   @IsNotEmpty({ message: "معرّف الموظف مطلوب." })
   employeeId: string;
 
+  @IsOptional()
   @IsDateString({}, { message: "تاريخ ووقت البداية غير صالح." })
-  validFrom: string;
+  validFrom?: string;
 
+  @IsOptional()
   @IsDateString({}, { message: "تاريخ ووقت النهاية غير صالح." })
-  validTo: string;
+  validTo?: string;
 
   @IsOptional()
   @IsString()

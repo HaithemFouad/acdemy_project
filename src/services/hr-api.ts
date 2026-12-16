@@ -114,6 +114,14 @@ export interface ApiEmployee {
   status: "active" | "inactive";
   attendanceRequired?: boolean;
   permissions?: string[];
+  bankAccount?: {
+    accountHolderName: string;
+    bankName: string;
+    accountNumber: string;
+    iban: string;
+    swiftCode: string;
+    isComplete: boolean;
+  };
 }
 
 export interface ApiEmployeeProfileResponse {

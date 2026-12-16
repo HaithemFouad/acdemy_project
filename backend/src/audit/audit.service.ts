@@ -12,7 +12,8 @@ export interface RecordAuditParams {
     | "employee_id"
     | "leave"
     | "after_hours"
-    | "late_permission";
+    | "late_permission"
+    | "finance";
   actionType: string;
   targetEmployeeId?: string | null;
   targetEmployeeName?: string | null;

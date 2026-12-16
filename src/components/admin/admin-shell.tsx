@@ -165,7 +165,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <Topbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
 
           <main className="flex-1 px-4 py-6 lg:px-8">
-            <div className="mx-auto w-full max-w-7xl space-y-6">
+            <div className="w-full space-y-6">
               <Suspense fallback={<div className="h-4" />}>
                 <Breadcrumbs />
               </Suspense>

@@ -22,6 +22,7 @@ export class AuditLog {
       "leave",
       "after_hours",
       "late_permission",
+      "finance",
     ],
     index: true,
   })
@@ -30,7 +31,8 @@ export class AuditLog {
     | "employee_id"
     | "leave"
     | "after_hours"
-    | "late_permission";
+    | "late_permission"
+    | "finance";
 
   @Prop({ required: true })
   actionType: string;

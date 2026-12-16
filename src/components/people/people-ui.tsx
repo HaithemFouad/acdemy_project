@@ -91,7 +91,7 @@ export function ModalDialog({
       aria-label={title}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border-default bg-surface shadow-[var(--hra-shadow-elevated)]"
+        className="glass-strong flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[color:var(--glass-border)] shadow-[var(--hra-shadow-elevated)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-5 py-4">

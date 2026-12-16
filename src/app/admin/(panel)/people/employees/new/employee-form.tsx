@@ -45,9 +45,13 @@ import {
   Clock,
   Coins,
   Copy,
+  CreditCard,
   Download,
+  Globe,
+  Hash,
   IdCard,
   Info,
+  Landmark,
   Laptop,
   Lock,
   Mail,
@@ -97,6 +101,11 @@ type Form = {
   baseSalary: string;
   currency: string;
   effectiveDate: string;
+  bankAccountHolderName: string;
+  bankName: string;
+  bankAccountNumber: string;
+  bankIban: string;
+  bankSwiftCode: string;
   role: string;
   status: "active" | "inactive";
   sendAppCredentialsEmail: boolean;
@@ -128,6 +137,11 @@ const INITIAL: Form = {
   baseSalary: "",
   currency: "EGP",
   effectiveDate: "",
+  bankAccountHolderName: "",
+  bankName: "",
+  bankAccountNumber: "",
+  bankIban: "",
+  bankSwiftCode: "",
   role: "",
   status: "active",
   sendAppCredentialsEmail: true,
@@ -382,6 +396,11 @@ export function EmployeeForm() {
           isDepartmentLead: f.isTeamLead,
           sendOnboardingEmail: f.sendAppCredentialsEmail,
           permissions: customPermissions,
+          bankAccountHolderName: f.bankAccountHolderName.trim(),
+          bankName: f.bankName.trim(),
+          bankAccountNumber: f.bankAccountNumber.trim(),
+          bankIban: f.bankIban.replace(/\s+/g, "").toUpperCase(),
+          bankSwiftCode: f.bankSwiftCode.replace(/\s+/g, "").toUpperCase(),
         }),
       });
 
@@ -966,6 +985,104 @@ export function EmployeeForm() {
             />
           </Field>
         </div>
+        <div className="mb-5 rounded-2xl border border-[color:var(--glass-border)] bg-hr-surface-container-low/50 p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="grid size-9 place-items-center rounded-xl bg-hr-primary-fixed text-hr-primary">
+                <Landmark size={18} />
+              </div>
+              <div>
+                <h3 className="text-title-md font-bold text-hr-on-surface">
+                  بيانات الحساب البنكي لتحويل الراتب
+                </h3>
+                <p className="text-body-sm text-hr-on-surface-variant">
+                  تُستخدم لصرف الرواتب الشهرية والتحويلات البنكية للموظف
+                </p>
+              </div>
+            </div>
+            {f.bankAccountHolderName.trim() &&
+            f.bankName.trim() &&
+            f.bankAccountNumber.trim() &&
+            f.bankIban.trim() &&
+            f.bankSwiftCode.trim() ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-hr-tertiary-fixed px-3 py-1 text-label-sm font-bold text-hr-on-tertiary-fixed">
+                <CheckCircle2 size={14} />
+                مكتمل وجاهز للتحويل
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-hr-surface-container-high px-3 py-1 text-label-sm font-medium text-hr-on-surface-variant">
+                اختياري (غير مكتمل)
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field
+              label="اسم صاحب الحساب"
+              htmlFor="bankAccountHolderName"
+              icon={User}
+            >
+              <input
+                id="bankAccountHolderName"
+                className={input}
+                value={f.bankAccountHolderName}
+                onChange={(e) => set("bankAccountHolderName", e.target.value)}
+                placeholder="مثال: أحمد محمد علي"
+              />
+            </Field>
+            <Field label="اسم البنك" htmlFor="bankName" icon={Landmark}>
+              <input
+                id="bankName"
+                className={input}
+                value={f.bankName}
+                onChange={(e) => set("bankName", e.target.value)}
+                placeholder="مثال: البنك الأهلي المصري"
+              />
+            </Field>
+            <Field
+              label="رقم الحساب"
+              htmlFor="bankAccountNumber"
+              icon={CreditCard}
+            >
+              <input
+                id="bankAccountNumber"
+                dir="ltr"
+                className={input + " text-right font-mono"}
+                value={f.bankAccountNumber}
+                onChange={(e) => set("bankAccountNumber", e.target.value)}
+                placeholder="مثال: 4821 أو رقم الحساب الكامل"
+              />
+            </Field>
+            <Field label="SWIFT Code" htmlFor="bankSwiftCode" icon={Globe}>
+              <input
+                id="bankSwiftCode"
+                dir="ltr"
+                className={input + " text-right font-mono uppercase"}
+                value={f.bankSwiftCode}
+                onChange={(e) =>
+                  set("bankSwiftCode", e.target.value.toUpperCase())
+                }
+                placeholder="مثال: NBEGEGCX"
+              />
+            </Field>
+            <Field
+              label="IBAN"
+              htmlFor="bankIban"
+              icon={Hash}
+              className="md:col-span-2"
+            >
+              <input
+                id="bankIban"
+                dir="ltr"
+                className={input + " text-right font-mono uppercase"}
+                value={f.bankIban}
+                onChange={(e) => set("bankIban", e.target.value.toUpperCase())}
+                placeholder="مثال: EG380003004810000000048219012"
+              />
+            </Field>
+          </div>
+        </div>
+
         <div className="mb-3 flex items-start gap-3 rounded-xl bg-hr-error-container/30 p-4">
           <TriangleAlert size={22} className="mt-0.5 shrink-0 text-hr-error" />
           <p className="text-body-sm text-hr-on-error-container">

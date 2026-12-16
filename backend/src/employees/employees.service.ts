@@ -123,6 +123,20 @@ export class EmployeesService {
       status: u.isActive ? ("active" as const) : ("inactive" as const),
       attendanceRequired: u.attendanceRequired,
       permissions: u.permissions ?? [],
+      bankAccount: {
+        accountHolderName: u.bankAccountHolderName ?? "",
+        bankName: u.bankName ?? "",
+        accountNumber: u.bankAccountNumber ?? "",
+        iban: u.bankIban ?? "",
+        swiftCode: u.bankSwiftCode ?? "",
+        isComplete: Boolean(
+          u.bankAccountHolderName?.trim() &&
+            u.bankName?.trim() &&
+            u.bankAccountNumber?.trim() &&
+            u.bankIban?.trim() &&
+            u.bankSwiftCode?.trim(),
+        ),
+      },
     };
   }
 
@@ -293,6 +307,21 @@ export class EmployeesService {
       user.attendanceRequired = dto.attendanceRequired;
     }
     if (dto.baseSalary !== undefined) user.baseSalary = dto.baseSalary;
+    if (dto.bankAccountHolderName !== undefined) {
+      user.bankAccountHolderName = dto.bankAccountHolderName.trim();
+    }
+    if (dto.bankName !== undefined) {
+      user.bankName = dto.bankName.trim();
+    }
+    if (dto.bankAccountNumber !== undefined) {
+      user.bankAccountNumber = dto.bankAccountNumber.trim();
+    }
+    if (dto.bankIban !== undefined) {
+      user.bankIban = dto.bankIban.replace(/\s+/g, "").toUpperCase();
+    }
+    if (dto.bankSwiftCode !== undefined) {
+      user.bankSwiftCode = dto.bankSwiftCode.replace(/\s+/g, "").toUpperCase();
+    }
     if (dto.permissions !== undefined) {
       const sanitized =
         callerRoleId === "ceo"
@@ -424,6 +453,15 @@ export class EmployeesService {
           jobTitle: dto.jobTitle?.trim() ?? "",
           team: dto.team?.trim() ? dto.team.trim() : null,
           hiredAt: new Date(),
+          bankAccountHolderName: dto.bankAccountHolderName?.trim() ?? "",
+          bankName: dto.bankName?.trim() ?? "",
+          bankAccountNumber: dto.bankAccountNumber?.trim() ?? "",
+          bankIban: dto.bankIban
+            ? dto.bankIban.replace(/\s+/g, "").toUpperCase()
+            : "",
+          bankSwiftCode: dto.bankSwiftCode
+            ? dto.bankSwiftCode.replace(/\s+/g, "").toUpperCase()
+            : "",
           code: currentCode,
           roleId: dto.roleId,
           branchId: dto.branchId,
@@ -502,6 +540,20 @@ export class EmployeesService {
         workStart: dept?.shiftStartHHmm ?? "11:00",
         workEnd: dept?.shiftEndHHmm ?? "20:00",
         status: "active",
+        bankAccount: {
+          accountHolderName: created.bankAccountHolderName ?? "",
+          bankName: created.bankName ?? "",
+          accountNumber: created.bankAccountNumber ?? "",
+          iban: created.bankIban ?? "",
+          swiftCode: created.bankSwiftCode ?? "",
+          isComplete: Boolean(
+            created.bankAccountHolderName?.trim() &&
+              created.bankName?.trim() &&
+              created.bankAccountNumber?.trim() &&
+              created.bankIban?.trim() &&
+              created.bankSwiftCode?.trim(),
+          ),
+        },
       },
       temporaryPassword: tempPassword,
       emailDelivery,

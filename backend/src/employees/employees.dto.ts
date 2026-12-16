@@ -92,6 +92,26 @@ export class CreateEmployeeDto {
   @IsArray()
   @IsString({ each: true })
   permissions?: string[];
+
+  @IsOptional()
+  @IsString()
+  bankAccountHolderName?: string;
+
+  @IsOptional()
+  @IsString()
+  bankName?: string;
+
+  @IsOptional()
+  @IsString()
+  bankAccountNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  bankIban?: string;
+
+  @IsOptional()
+  @IsString()
+  bankSwiftCode?: string;
 }
 
 export class UpdateEmployeeDto {
@@ -152,4 +172,24 @@ export class UpdateEmployeeDto {
   @IsArray()
   @IsString({ each: true })
   permissions?: string[];
+
+  @IsOptional()
+  @IsString()
+  bankAccountHolderName?: string;
+
+  @IsOptional()
+  @IsString()
+  bankName?: string;
+
+  @IsOptional()
+  @IsString()
+  bankAccountNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  bankIban?: string;
+
+  @IsOptional()
+  @IsString()
+  bankSwiftCode?: string;
 }

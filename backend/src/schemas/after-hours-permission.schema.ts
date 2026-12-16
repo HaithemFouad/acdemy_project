@@ -17,11 +17,11 @@ export class AfterHoursPermission {
   @Prop({ required: true })
   employeeName: string;
 
-  @Prop({ required: true, type: Date })
-  validFrom: Date;
+  @Prop({ type: Date, default: null })
+  validFrom: Date | null;
 
-  @Prop({ required: true, type: Date })
-  validTo: Date;
+  @Prop({ type: Date, default: null })
+  validTo: Date | null;
 
   @Prop({ default: "" })
   reason: string;

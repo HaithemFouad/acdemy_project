@@ -491,6 +491,8 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                       item.href === "/admin/overview" ||
                       item.href.startsWith("/admin/people") ||
                       item.href.startsWith("/admin/workspace") ||
+                      item.href.startsWith("/admin/finance") ||
+                      item.href.startsWith("/admin/educational") ||
                       item.href === "/admin/customer-service/dashboard";
 
                     if (!isImplemented) {
