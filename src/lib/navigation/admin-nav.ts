@@ -47,6 +47,12 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
     iconName: "layout-dashboard",
     items: [
       {
+        key: "ws-profile",
+        label: "ملفي الشخصي",
+        href: "/admin/workspace/profile",
+        phase: "P1",
+      },
+      {
         key: "ws-daily-report",
         label: "التقرير اليومي",
         href: "/admin/workspace/daily-report",

@@ -209,3 +209,83 @@ export interface ApiAttendanceLogItem {
   lateMinutes: number;
   outcome: string;
 }
+
+export interface ApiMyProfile {
+  id: string;
+  code: string;
+  fullName: string;
+  firstNameEn: string;
+  secondNameEn: string;
+  thirdNameEn: string;
+  email: string;
+  phone: string;
+  jobTitle: string;
+  roleId: string;
+  workMode: "office" | "remote";
+  branchId: string;
+  branchName: string;
+  primaryBranchId: string;
+  primaryBranchName: string;
+  isTemporaryBranch: boolean;
+  temporaryAssignmentEndsAt: string | null;
+  departmentId: string;
+  departmentName: string;
+  shiftStartHHmm: string;
+  shiftEndHHmm: string;
+  graceMinutes: number;
+  bankAccount: {
+    accountHolderName?: string;
+    bankName?: string;
+    accountNumber?: string;
+    iban?: string;
+    swiftCode?: string;
+  } | null;
+  mustChangePassword: boolean;
+  createdAt: string | null;
+}
+
+export interface ApiMyAttendanceSummary {
+  month: string;
+  attendedDays: number;
+  onTimeDays: number;
+  lateDays: number;
+  totalLateMinutes: number;
+  totalRawLateMinutes: number;
+  totalExcusedLateMinutes: number;
+  records: Array<{
+    id: string;
+    dateKey: string;
+    checkInAt: string | null;
+    checkOutAt: string | null;
+    lateMinutes: number;
+    rawLateMinutes: number;
+    excusedLateMinutes: number;
+    outcome: string;
+    branchId: string;
+    branchName: string;
+  }>;
+}
+
+export function getMyProfile(): Promise<ApiMyProfile> {
+  return hrApiFetch<ApiMyProfile>("/auth/my-profile");
+}
+
+export function changeMyPassword(payload: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; messageAr: string }> {
+  return hrApiFetch<{ ok: boolean; messageAr: string }>(
+    "/auth/change-password",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function getMyAttendanceSummary(
+  month?: string,
+): Promise<ApiMyAttendanceSummary> {
+  const qs = month ? `?month=${encodeURIComponent(month)}` : "";
+  return hrApiFetch<ApiMyAttendanceSummary>(`/attendance/my-summary${qs}`);
+}

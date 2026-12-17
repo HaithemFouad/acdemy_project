@@ -10,7 +10,9 @@ import {
 } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
+import { AllowedAudiences, AudienceGuard } from "./audience.guard";
 import {
+  ChangePasswordDto,
   LoginDto,
   MobileLoginDto,
   RefreshTokenDto,
@@ -139,5 +141,26 @@ export class AuthController {
   @Get("me")
   async me(@Req() req: { user: Record<string, unknown> }) {
     return { user: req.user };
+  }
+
+  @UseGuards(JwtAuthGuard, AudienceGuard)
+  @AllowedAudiences("web_admin")
+  @Get("my-profile")
+  async myProfile(@Req() req: { user: { userId: string } }) {
+    return this.authService.getMyProfile(req.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard, AudienceGuard)
+  @AllowedAudiences("web_admin")
+  @Post("change-password")
+  async changePassword(
+    @Req() req: { user: { userId: string } },
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(
+      req.user.userId,
+      dto.currentPassword,
+      dto.newPassword,
+    );
   }
 }

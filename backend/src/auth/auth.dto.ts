@@ -47,3 +47,13 @@ export class RefreshTokenDto {
   @IsString()
   refreshToken?: string;
 }
+
+export class ChangePasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: "كلمة المرور الحالية مطلوبة." })
+  currentPassword: string;
+
+  @IsString()
+  @MinLength(6, { message: "كلمة المرور الجديدة لا تقل عن 6 أحرف." })
+  newPassword: string;
+}

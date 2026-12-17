@@ -164,7 +164,6 @@ export class AttendanceService {
       expectedAction,
       minutesNow,
       dept,
-      approvedLateMinutes,
     );
     if (!windowCheck.open) {
       throw new ForbiddenException(windowCheck.reasonAr);
@@ -213,13 +212,9 @@ export class AttendanceService {
 
     if (expectedAction === "CHECK_IN") {
       const shiftStart = this.parseHHmm(dept?.shiftStartHHmm ?? "11:00");
-      const rawLateMinutes = Math.max(0, minutesNow - shiftStart);
-      const approvedLateMinutes = this.latePermissionsService
-        ? await this.latePermissionsService.getApprovedMinutesForDate(
-            user.userId,
-            dateKey,
-          )
-        : 0;
+      const graceMinutes = dept?.graceMinutes ?? 10;
+      const graceDeadline = shiftStart + graceMinutes;
+      const rawLateMinutes = Math.max(0, minutesNow - graceDeadline);
       const lateMinutes = Math.max(0, rawLateMinutes - approvedLateMinutes);
 
       const record = await this.logModel.create({
@@ -273,16 +268,76 @@ export class AttendanceService {
     };
   }
 
+  async getMySummary(user: AuthenticatedUser, month?: string) {
+    const { dateKey } = this.getBranchTimeInfo("Africa/Cairo");
+    const defaultMonth = dateKey.slice(0, 7);
+    const targetMonth =
+      month && /^\d{4}-\d{2}$/.test(month.trim())
+        ? month.trim()
+        : defaultMonth;
+
+    const [logs, branches] = await Promise.all([
+      this.logModel
+        .find({
+          employeeId: user.userId,
+          dateKey: { $regex: `^${targetMonth}-` },
+        })
+        .sort({ dateKey: -1 })
+        .lean(),
+      this.branchModel.find().select("branchId nameAr").lean(),
+    ]);
+
+    const branchMap = new Map(branches.map((b) => [b.branchId, b.nameAr]));
+    const attendedLogs = logs.filter((l) => Boolean(l.checkInAt));
+    const onTimeDays = attendedLogs.filter(
+      (l) => (l.lateMinutes ?? 0) === 0,
+    ).length;
+    const lateDays = attendedLogs.filter(
+      (l) => (l.lateMinutes ?? 0) > 0,
+    ).length;
+    const totalLateMinutes = attendedLogs.reduce(
+      (sum, l) => sum + (l.lateMinutes ?? 0),
+      0,
+    );
+    const totalRawLateMinutes = attendedLogs.reduce(
+      (sum, l) => sum + (l.rawLateMinutes ?? 0),
+      0,
+    );
+    const totalExcusedLateMinutes = attendedLogs.reduce(
+      (sum, l) => sum + (l.excusedLateMinutes ?? 0),
+      0,
+    );
+
+    return {
+      month: targetMonth,
+      attendedDays: attendedLogs.length,
+      onTimeDays,
+      lateDays,
+      totalLateMinutes,
+      totalRawLateMinutes,
+      totalExcusedLateMinutes,
+      records: attendedLogs.map((l) => ({
+        id: String(l._id),
+        dateKey: l.dateKey,
+        checkInAt: l.checkInAt,
+        checkOutAt: l.checkOutAt,
+        lateMinutes: l.lateMinutes ?? 0,
+        rawLateMinutes: l.rawLateMinutes ?? 0,
+        excusedLateMinutes: l.excusedLateMinutes ?? 0,
+        outcome: l.outcome,
+        branchId: l.branchId,
+        branchName: branchMap.get(l.branchId) ?? l.branchId,
+      })),
+    };
+  }
+
   private checkTimeWindow(
     actionType: "CHECK_IN" | "CHECK_OUT",
     minutesNow: number,
     dept: Department | null,
-    approvedLateMinutes = 0,
   ): { open: boolean; reasonAr: string } {
     const shiftStart = this.parseHHmm(dept?.shiftStartHHmm ?? "11:00");
     const earlyStart = shiftStart - (dept?.earlyCheckInMinutes ?? 30);
-    const cutoff =
-      shiftStart + (dept?.qrCheckInCutoffMinutes ?? 15) + approvedLateMinutes;
     const shiftEnd = this.parseHHmm(dept?.shiftEndHHmm ?? "20:00");
 
     if (actionType === "CHECK_IN") {
@@ -292,11 +347,11 @@ export class AttendanceService {
           reasonAr: `يُفتح الحضور قبل الدوام بـ ${dept?.earlyCheckInMinutes ?? 30} دقيقة.`,
         };
       }
-      if (minutesNow > cutoff) {
+      if (minutesNow > shiftEnd) {
         return {
           open: false,
           reasonAr:
-            "أُغلق وقت الحضور التلقائي — يرجى إرسال طلب استثناء للموارد البشرية.",
+            "انتهت ساعات العمل الرسمية اليوم — يرجى التواصل مع الموارد البشرية.",
         };
       }
       return { open: true, reasonAr: "نافذة تسجيل الحضور متاحة الآن." };

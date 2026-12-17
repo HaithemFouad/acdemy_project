@@ -1,6 +1,8 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
   Optional,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -101,16 +103,18 @@ export class AuthService {
       const { dateKey, minutesNow } = this.getBranchTimeInfo(tz);
       const shiftStartHHmm = dept?.shiftStartHHmm ?? "11:00";
       const shiftStart = this.parseHHmm(shiftStartHHmm);
+      const shiftEndHHmm = dept?.shiftEndHHmm ?? "20:00";
+      const shiftEnd = this.parseHHmm(shiftEndHHmm);
       const earlyMinutes = dept?.earlyCheckInMinutes ?? 30;
       const earliestAllowed = shiftStart - earlyMinutes;
       const graceMinutes = dept?.graceMinutes ?? 10;
+      const graceDeadline = shiftStart + graceMinutes;
       const approvedLateMinutes = this.latePermissionsService
         ? await this.latePermissionsService.getApprovedMinutesForDate(
             String(user._id),
             dateKey,
           )
         : 0;
-      const cutoff = shiftStart + graceMinutes + approvedLateMinutes;
 
       const existingLog =
         user.attendanceRequired !== false
@@ -122,7 +126,7 @@ export class AuthService {
       const outsideRegularWindow =
         user.attendanceRequired !== false &&
         !existingLog &&
-        (minutesNow < earliestAllowed || minutesNow > cutoff);
+        (minutesNow < earliestAllowed || minutesNow > shiftEnd);
 
       if (outsideRegularWindow) {
         const afterHoursPerm = this.afterHoursService
@@ -153,7 +157,7 @@ export class AuthService {
           );
         } else {
           throw new ForbiddenException(
-            `انتهت فترة السماح لتسجيل الدخول اليوم (آخر موعد ${this.formatMinutesHHmm(cutoff)}). يرجى التواصل مع الموارد البشرية.`,
+            `انتهت ساعات العمل الرسمية اليوم (نهاية الدوام ${shiftEndHHmm}). يرجى التواصل مع الموارد البشرية.`,
           );
         }
       }
@@ -203,7 +207,7 @@ export class AuthService {
         }
 
         if (user.attendanceRequired !== false && !existingLog) {
-          const rawLateMinutes = Math.max(0, minutesNow - shiftStart);
+          const rawLateMinutes = Math.max(0, minutesNow - graceDeadline);
           const lateMinutes = Math.max(0, rawLateMinutes - approvedLateMinutes);
           await this.logModel.create({
             employeeId: String(user._id),
@@ -458,6 +462,102 @@ export class AuthService {
     await user.save();
 
     return { accessToken, refreshToken };
+  }
+
+  async getMyProfile(userId: string) {
+    const user = await this.userModel.findById(userId).lean();
+    if (!user || !user.isActive) {
+      throw new NotFoundException("الحساب غير موجود أو غير نشط.");
+    }
+
+    const effectiveBranch = this.branchAssignmentsService
+      ? await this.branchAssignmentsService.getEffectiveBranchId(
+          String(user._id),
+        )
+      : null;
+    const effectiveBranchId = effectiveBranch?.branchId ?? user.branchId;
+
+    const [primaryBranchDoc, effectiveBranchDoc, dept] = await Promise.all([
+      this.branchModel.findOne({ branchId: user.branchId }).lean(),
+      effectiveBranchId !== user.branchId
+        ? this.branchModel.findOne({ branchId: effectiveBranchId }).lean()
+        : Promise.resolve(null),
+      this.deptModel.findOne({ departmentId: user.departmentId }).lean(),
+    ]);
+
+    return {
+      id: String(user._id),
+      code: user.code,
+      fullName: user.fullName,
+      firstNameEn: user.firstNameEn ?? "",
+      secondNameEn: user.secondNameEn ?? "",
+      thirdNameEn: user.thirdNameEn ?? "",
+      email: user.email,
+      phone: user.phone ?? "",
+      jobTitle: user.jobTitle ?? "",
+      roleId: user.roleId,
+      workMode: user.workMode,
+      branchId: effectiveBranchId,
+      branchName:
+        (effectiveBranchDoc ?? primaryBranchDoc)?.nameAr ?? effectiveBranchId,
+      primaryBranchId: user.branchId,
+      primaryBranchName: primaryBranchDoc?.nameAr ?? user.branchId,
+      isTemporaryBranch: Boolean(effectiveBranch?.branchId),
+      temporaryAssignmentEndsAt:
+        effectiveBranch?.assignment?.endDate ?? null,
+      departmentId: user.departmentId,
+      departmentName: dept?.nameAr ?? user.departmentId,
+      shiftStartHHmm: dept?.shiftStartHHmm ?? "11:00",
+      shiftEndHHmm: dept?.shiftEndHHmm ?? "20:00",
+      graceMinutes: dept?.graceMinutes ?? 10,
+      bankAccount:
+        user.bankAccountHolderName ||
+        user.bankName ||
+        user.bankAccountNumber ||
+        user.bankIban ||
+        user.bankSwiftCode
+          ? {
+              accountHolderName: user.bankAccountHolderName ?? "",
+              bankName: user.bankName ?? "",
+              accountNumber: user.bankAccountNumber ?? "",
+              iban: user.bankIban ?? "",
+              swiftCode: user.bankSwiftCode ?? "",
+            }
+          : null,
+      mustChangePassword: Boolean(user.mustChangePassword),
+      createdAt: (user as { createdAt?: Date }).createdAt ?? null,
+    };
+  }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    const user = await this.userModel.findById(userId).exec();
+    if (!user || !user.isActive) {
+      throw new NotFoundException("الحساب غير موجود أو غير نشط.");
+    }
+
+    const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!matches) {
+      throw new BadRequestException("كلمة المرور الحالية غير صحيحة.");
+    }
+
+    if (currentPassword === newPassword) {
+      throw new BadRequestException(
+        "كلمة المرور الجديدة يجب أن تختلف عن كلمة المرور الحالية.",
+      );
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.mustChangePassword = false;
+    await user.save();
+
+    return {
+      ok: true,
+      messageAr: "تم تغيير كلمة المرور بنجاح.",
+    };
   }
 
   private sanitizeUser(user: UserDocument) {
